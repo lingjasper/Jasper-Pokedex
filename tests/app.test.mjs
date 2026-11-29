@@ -655,3 +655,25 @@ test('CI does not run for save commits, and visitors are not shown committed sav
   assert.match(read('.github/workflows/ci.yml'), /paths-ignore: \["saves\/\*\*", "save\.json", "pokedex-save\.json"\]/);
   assert.match(read('js/app.js'), /const useSnapshot = !stored && DEMO;/);
 });
+
+test('a chosen repository that already holds other files gets no marker and is reported as shared', async () => {
+  const repo = dataRepo({ 'index.html': 'eA==', 'js': 'eA==' });
+  const h = syncHarness({ token: '', login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true } }, responses: repo.responses });
+  assert.equal(await h.sync.connect('tkn', 'pokemon-sun', 'vttc08/Jasper-Pokedex'), true);
+  assert.equal(h.sync.repoKind, 'site');
+  h.setLocal({});
+  assert.equal(await h.sync.save('pokemon-sun'), true);
+  assert.deepEqual(repo.puts.map(put => put.path), ['saves/pokemon-sun.json']);
+});
+
+test('the save repository is only reported once it has been resolved', async () => {
+  const repo = dataRepo({ 'pokedex-save.json': MARKER });
+  let resolvedWhileBusy = null;
+  const h = syncHarness({ token: '', login: 'vttc08', repos: { 'vttc08/pokedex-save': { push: true } }, responses: repo.responses });
+  assert.equal(h.sync.resolved, false);
+  const pending = h.sync.connect('tkn', 'pokemon-sun');
+  resolvedWhileBusy = h.sync.resolved;
+  assert.equal(await pending, true);
+  assert.equal(resolvedWhileBusy, false, 'not resolved while the lookup is in flight');
+  assert.equal(h.sync.resolved, true);
+});

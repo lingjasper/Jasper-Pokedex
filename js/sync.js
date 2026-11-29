@@ -240,8 +240,14 @@ export function createSync(host, { storage = safeStorage(globalThis.localStorage
         if (holds === 'foreign' && !candidate.chosen) {
           throw refuse(`${found.owner}/${found.name} exists but is not a Pokédex save repository. Enter a different repository in Save Data, or rename that one.`);
         }
-        found.marker = holds === 'ok';
-        found.empty = holds === 'empty';
+        if (holds === 'foreign') {
+          // Chosen, but it already holds other files (often the site's own
+          // code): save there, but never add a marker and say it is shared.
+          found.kind = 'site';
+        } else {
+          found.marker = holds === 'ok';
+          found.empty = holds === 'empty';
+        }
       }
       // Another tab or connect() may have switched tokens meanwhile.
       remember(found, forToken);
@@ -383,6 +389,8 @@ export function createSync(host, { storage = safeStorage(globalThis.localStorage
     get repoKind() { return repo.kind === 'data' ? 'data' : 'site'; },
     /** The repository typed into Save Data ("owner/name"), or ''. */
     get chosenRepo() { const chosen = chosenRepo(); return chosen ? `${chosen.owner}/${chosen.name}` : ''; },
+    /** True once the repository for the stored token is known (resolved and remembered). */
+    get resolved() { return !!storedRepo(); },
     hasToken: () => !!token(),
     load,
     save,

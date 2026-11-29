@@ -1001,7 +1001,8 @@ function renderSync({ state, label, message, lastSynced }) {
   dom.saveRepo.disabled = active;
   if (active || state !== 'error') dom.saveRepo.value = sync.chosenRepo;
   dom.newRepo.hidden = active;
-  dom.syncRepo.hidden = !active || state === 'error';
+  // Until the token's repository is resolved, sync.repo is only the page's guess.
+  dom.syncRepo.hidden = !active || state === 'error' || !sync.resolved;
   dom.syncRepo.textContent = sync.repoKind === 'data'
     ? `Saving to ${owner}/${name}.`
     : `Saving to ${owner}/${name}, which also holds the site's code. To keep your saves separate, create a pokedex-save repository, give your token access to it, then choose Change Token.`;
