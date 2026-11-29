@@ -308,3 +308,78 @@ export function damageTaken(defenderTypes, generation) {
     .sort((a, b) => b[0] - a[0])
     .map(([value, types]) => ({ multiplier: value, types }));
 }
+
+/* ---------- National Pokédex ---------- */
+
+// Highest National Pokédex number available in each generation's games.
+const NATIONAL_MAX = [0, 151, 251, 386, 493, 649, 721, 809, 905, 1025, 1025];
+export const nationalMaxFor = game =>
+  game?.nationalMax || NATIONAL_MAX[Math.min(NATIONAL_MAX.length - 1, Math.max(1, game?.generation || 9))];
+
+/**
+ * One entry per species, in National order, up to `max`.
+ * Ids start with "nat-" so they never collide with Regional ids.
+ */
+export function nationalEntries(speciesNames, max) {
+  return speciesNames.slice(0, max).map((name, index) => {
+    const num = String(index + 1).padStart(index + 1 > 999 ? 4 : 3, '0');
+    return { id: `nat-${num}-${assetSlug(name)}`, num, name, baseName: name, form: '', speciesId: assetSlug(name), national: true };
+  });
+}
+
+/**
+ * The Regional and National Pokédex of a game are two views of ONE
+ * collection. A species is registered when any of its Regional entries
+ * (any form) is registered, or, for species outside the Regional
+ * Pokédex, when its National id is.
+ *
+ * Returns helpers that read and write that rule on a state object.
+ */
+export function linkDexes(regional, national) {
+  const bySpecies = new Map();
+  for (const entry of regional) {
+    const key = assetSlug(entry.baseName);
+    if (!bySpecies.has(key)) bySpecies.set(key, []);
+    bySpecies.get(key).push(entry.id);
+  }
+  const natBySpecies = new Map(national.map(entry => [entry.speciesId, entry.id]));
+  const speciesOf = new Map();
+  for (const [key, ids] of bySpecies) ids.forEach(id => speciesOf.set(id, key));
+  for (const entry of national) speciesOf.set(entry.id, entry.speciesId);
+
+  const regionalIds = key => bySpecies.get(key) || [];
+  const caught = (state, id) => {
+    const key = speciesOf.get(id);
+    if (!id.startsWith('nat-') || !key) return state?.[id] === true;
+    const ids = regionalIds(key);
+    return ids.length ? ids.some(other => state?.[other] === true) : state?.[id] === true;
+  };
+
+  return {
+    caught,
+    /** Every id whose display depends on `id` (its species group). */
+    related(id) {
+      const key = speciesOf.get(id);
+      if (!key) return [id];
+      return [...regionalIds(key), natBySpecies.get(key)].filter(Boolean);
+    },
+    /** Toggle `id` in `state` (mutates) following the shared-collection rule. */
+    toggle(state, id) {
+      const key = speciesOf.get(id);
+      if (!id.startsWith('nat-') || !key) { state[id] = !(state[id] === true); return; }
+      const ids = regionalIds(key);
+      if (!ids.length) { state[id] = !(state[id] === true); return; }
+      if (ids.some(other => state[other] === true)) ids.forEach(other => { state[other] = false; });
+      else state[ids[0]] = true;
+    },
+    inRegional: id => regionalIds(speciesOf.get(id)).length > 0
+  };
+}
+
+/** Progress where "registered" follows a custom rule (used for the National view). */
+export function progressBy(entries, isCaught) {
+  const total = entries.length;
+  let done = 0;
+  for (const entry of entries) if (isCaught(entry.id)) done++;
+  return { done, total, remaining: total - done, percent: Math.round((done / Math.max(1, total)) * 100) };
+}

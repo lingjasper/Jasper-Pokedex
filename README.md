@@ -27,13 +27,14 @@ Project Structure
 
 The site is static and has no build step. GitHub Pages serves the files as they are.
 
-index.html — The page shell: top bar, game list, search, the empty containers for boxes and list, and the icon set (inlined from /Icons).
+index.html — The page shell: the cartridge shelf, the game workspace (sidebar, toolbar, boxes, right column) and the icon set (inlined from /Icons).
 app.css — Every style, light and dark theme, and the phone / tablet / desktop layouts.
-js/app.js — Rendering and interaction: boxes, list, search, Manage PC, the Pokédex panel.
+js/app.js — Routing and interaction: shelf, Regional/National Pokédex, Game Progression, Notes, Manage PC Box, Save Data, the Pokédex panel and suggestions.
 js/core.js — Pure data logic: dataset parsing, entry ids, save migration, search, sprite names, type matchups.
 js/sync.js — GitHub sync: token, load, save, conflict handling.
 js/pokedex.js — Pokédex details read from PokéAPI.
-data/games.json — The game registry. A game appears when it is `visible`, and opens when it is `enabled`.
+data/games.json — The game registry. Every game is on the shelf (`shelf` row, `platform` decides the cartridge drawing); it opens when `enabled`. `regionalDex` names its Regional Pokédex, `announcement` is the banner text.
+data/species.json — The National Pokédex: species names in National order. Each game's National Pokédex is generated from it up to its generation.
 Pokedexes/ — One Markdown table per game. Each row becomes a storage entry.
 saves/ — One save file per game, written by the site through the GitHub API.
 Sprites/, Game Icons/, Icons/ — Artwork. A sprite is found by name: `Sprites/<name>.png` or `Sprites/<name>-<form>.png`.
@@ -43,6 +44,10 @@ Development
 Run locally: `python3 -m http.server` in the repository folder, then open http://localhost:8000.
 Run the tests: `node --test tests/app.test.mjs` (Node 20 or newer, no install needed).
 Demo mode: add `data-demo` to the `<html>` tag to run without sync, PokéAPI or artwork. Manage PC then saves to the browser only.
+
+URLs: no hash is the shelf; `#<game>` is its Regional Pokédex; `#<game>-national`, `#<game>-progress`, `#<game>-notes` are the other views.
+
+The Regional and National Pokédex of a game are one collection: a species is registered in both when any of its Regional entries (any form) is registered. Species outside the Regional Pokédex are saved under `nat-<number>-<name>` keys in the same save file.
 
 Things to keep true when changing the site:
 
