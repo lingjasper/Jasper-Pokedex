@@ -11,7 +11,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BOX_SIZE, changedIds, damageTaken, migrateState, parseDex, pickPast, placeholderArt, progress,
+  BOX_SIZE, changedIds, linkDexes, nationalEntries, nationalMaxFor, progressBy, damageTaken, migrateState, parseDex, pickPast, placeholderArt, progress,
   safeStorage, sameState, searchEntries, slug, spriteCandidates, toBoxes, typesForGeneration
 } from '../js/core.js';
 import { familyFor, pickEvolutionDetails } from '../js/pokedex.js';
@@ -95,6 +95,67 @@ for (const game of enabledGames) {
 test('toBoxes always returns at least one box', () => {
   assert.equal(toBoxes([]).length, 1);
   assert.deepEqual(toBoxes([]).at(0).items, []);
+});
+
+test('every game has a shelf row and a console, and the shelf order is stable', () => {
+  const platforms = new Set(['switch-2', 'switch', '3ds', 'ds', 'gba', 'gb']);
+  for (const game of registry.games) {
+    assert.ok(platforms.has(game.platform), `${game.id}: platform ${game.platform}`);
+    assert.ok([1, 2, 3, 4].includes(game.shelf), `${game.id}: shelf row`);
+  }
+  const rows = registry.games.map(game => game.shelf);
+  assert.deepEqual(rows, [...rows].sort((a, b) => a - b), 'games are listed row by row');
+});
+
+/* ---------- National Pokédex ---------- */
+
+const species = JSON.parse(read('data/species.json')).species;
+
+test('species list is the National Pokédex in order', () => {
+  assert.equal(species.length, 1025);
+  assert.equal(species[0], 'Bulbasaur');
+  assert.equal(species[493], 'Victini');
+  assert.equal(species[648], 'Genesect');
+  assert.equal(nationalMaxFor({ generation: 5 }), 649);
+  assert.equal(nationalMaxFor({ generation: 7 }), 809);
+  assert.equal(nationalMaxFor({ generation: 5, nationalMax: 300 }), 300);
+});
+
+for (const game of enabledGames) {
+  test(`${game.id}: every Regional species exists in its National Pokédex`, () => {
+    const national = nationalEntries(species, Math.max(nationalMaxFor(game), 1025));
+    const known = new Set(national.map(entry => entry.speciesId));
+    const link = linkDexes(dexOf(game), national);
+    const missing = dexOf(game).filter(entry => !link.related(entry.id).some(id => id.startsWith('nat-')) || !known.size);
+    assert.deepEqual(missing.map(entry => entry.name), []);
+  });
+}
+
+test('Regional and National are one collection', () => {
+  const regional = parseDex('| #016 | Unfezant (Male) |\n| #016 | Unfezant (Female) |\n| #001 | Snivy |');
+  const national = nationalEntries(species, 649);
+  const link = linkDexes(regional, national);
+  const state = { '016-unfezant-female': true };
+  assert.equal(link.caught(state, 'nat-521-unfezant'), true, 'any registered form registers the species');
+  assert.equal(link.caught(state, 'nat-495-snivy'), false);
+
+  link.toggle(state, 'nat-495-snivy');
+  assert.equal(state['001-snivy'], true, 'ticking National ticks the Regional entry');
+  link.toggle(state, 'nat-521-unfezant');
+  assert.equal(state['016-unfezant-female'], false, 'unticking a species unticks all its forms');
+  assert.equal(state['016-unfezant-male'], false);
+  link.toggle(state, 'nat-001-bulbasaur');
+  assert.equal(state['nat-001-bulbasaur'], true, 'species outside the Regional Pokédex keep their own key');
+  assert.equal(link.inRegional('nat-001-bulbasaur'), false);
+  assert.deepEqual(link.related('016-unfezant-male').sort(), ['016-unfezant-female', '016-unfezant-male', 'nat-521-unfezant']);
+  assert.deepEqual(progressBy(national.slice(0, 3), id => link.caught(state, id)), { done: 1, total: 3, remaining: 2, percent: 33 });
+});
+
+test('migrateState keeps National keys when given both dexes', () => {
+  const regional = parseDex(read('Pokedexes/White2'));
+  const national = nationalEntries(species, 649);
+  const migrated = migrateState([...regional, ...national], { 'nat-001-bulbasaur': true, '001': true });
+  assert.deepEqual(migrated, { 'nat-001-bulbasaur': true, '001-snivy': true });
 });
 
 /* ---------- state ---------- */
@@ -361,7 +422,7 @@ test('index.html only references files and icons that exist', () => {
 
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'element ids are unique');
-  for (const id of [...read('js/app.js').matchAll(/\$\('([^']+)'\)/g)].map(match => match[1])) {
+  for (const id of [...read('js/app.js').matchAll(/(?<!\$)\$\('([^']+)'\)/g)].map(match => match[1])) {
     assert.ok(ids.includes(id), `#${id} exists in index.html`);
   }
 });

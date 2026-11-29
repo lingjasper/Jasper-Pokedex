@@ -6,15 +6,18 @@
 <title>Jasper's Pokédex</title>
 <meta name="description" content="A visual Pokémon collection and storage tracker, organised like the in-game PC boxes.">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f1f5f9" id="themeColor">
+<meta name="theme-color" content="#eef3fa" id="themeColor">
 <meta name="apple-mobile-web-app-title" content="Pokédex">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cg fill='%23fff'%3E%3Crect x='7' y='9' width='5' height='5' rx='1.5'/%3E%3Crect x='13.5' y='9' width='5' height='5' rx='1.5'/%3E%3Crect x='20' y='9' width='5' height='5' rx='1.5'/%3E%3Crect x='7' y='18' width='5' height='5' rx='1.5'/%3E%3Crect x='13.5' y='18' width='5' height='5' rx='1.5' opacity='.45'/%3E%3Crect x='20' y='18' width='5' height='5' rx='1.5' opacity='.45'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&display=swap">
 <script>
-  /* Runs before first paint: apply the saved theme (no light/dark flash) and
-     start the two data requests so they travel alongside the CSS and JS. */
+  /* Runs before first paint: theme (no flash), route (shelf or game), and the
+     first data requests, so they travel alongside the CSS and JS. */
   (function () {
     var root = document.documentElement, theme = null, last = null, token = null;
     try {
@@ -24,19 +27,19 @@
     } catch (e) {}
     if (theme !== 'dark' && theme !== 'light') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     root.dataset.theme = theme;
-    var meta = document.getElementById('themeColor');
-    if (meta && theme === 'dark') meta.content = '#111318';
+    var hash = location.hash.slice(1);
+    root.dataset.route = hash ? 'game' : 'shelf';
+    if (theme === 'dark') document.getElementById('themeColor').content = '#0f131a';
     if (!window.fetch) return;
-    var dex = last && typeof last.dex === 'string' ? last.dex : 'White2';
+    var json = function (url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
+    var dex = last && typeof last.dex === 'string' && hash ? last.dex : null;
     var boot = window.__jasperBoot = {
-      last: last,
-      hasToken: !!token,
-      dexPath: dex,
-      registry: fetch('data/games.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
-      dex: fetch('Pokedexes/' + encodeURIComponent(dex)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      last: last, hasToken: !!token, dexPath: dex,
+      registry: json('data/games.json'),
+      species: json('data/species.json'),
+      dex: dex ? fetch('Pokedexes/' + encodeURIComponent(dex)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }) : null
     };
-    boot.registry.catch(function () {});
-    boot.dex.catch(function () {});
+    boot.registry.catch(function () {}); boot.species.catch(function () {}); if (boot.dex) boot.dex.catch(function () {});
   })();
 </script>
 <link rel="stylesheet" href="app.css">
@@ -46,7 +49,7 @@
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
-<!-- Icons from /Icons, inlined once so no icon is fetched or swapped in after load. -->
+<!-- Icons: /Icons inlined once, plus a few drawn for the new navigation. -->
 <svg class="icon-defs" aria-hidden="true" focusable="false">
   <defs>
     <symbol id="i-search" viewBox="0 0 28 28"><path d="M2 11.5372C2 16.801 6.27757 21.0765 11.5393 21.0765C13.4961 21.0765 15.2919 20.4751 16.7891 19.46L22.1729 24.8534C22.5099 25.1905 22.9564 25.351 23.4263 25.351C24.4236 25.351 25.1368 24.5973 25.1368 23.6117C25.1368 23.1481 24.9666 22.7155 24.6446 22.3935L19.3022 17.0202C20.4207 15.4815 21.0786 13.5898 21.0786 11.5372C21.0786 6.27547 16.801 2 11.5393 2C6.27757 2 2 6.27547 2 11.5372ZM4.48482 11.5372C4.48482 7.64491 7.64702 4.48482 11.5393 4.48482C15.4316 4.48482 18.5916 7.64491 18.5916 11.5372C18.5916 15.4316 15.4316 18.5916 11.5393 18.5916C7.64702 18.5916 4.48482 15.4316 4.48482 11.5372Z"/></symbol>
@@ -62,202 +65,179 @@
     <symbol id="i-sync-token-needed" viewBox="0 0 28 28"><path d="M3.14421 9.83303C3.89608 9.83303 4.29592 9.41186 4.29592 8.66749V6.01999C4.29592 4.88139 4.88772 4.31936 5.97733 4.31936H8.6846C9.44069 4.31936 9.85014 3.9078 9.85014 3.16554C9.85014 2.42328 9.44069 2.02344 8.6846 2.02344H5.84421C3.31484 2.02344 2 3.31695 2 5.8196V8.66749C2 9.41397 2.41156 9.83303 3.14421 9.83303ZM24.0657 9.83303C24.8176 9.83303 25.2174 9.41397 25.2174 8.66749V5.8196C25.2174 3.31695 23.9047 2.02344 21.3732 2.02344H18.5232C17.7788 2.02344 17.3673 2.42328 17.3673 3.16554C17.3673 3.9078 17.7809 4.31936 18.5232 4.31936H21.2305C22.3105 4.31936 22.9215 4.88139 22.9215 6.01999V8.66749C22.9215 9.41397 23.333 9.83303 24.0657 9.83303ZM5.84421 25.2312H8.6846C9.44069 25.2312 9.85014 24.8197 9.85014 24.087C9.85014 23.3448 9.43647 22.9353 8.6846 22.9353H5.97733C4.88772 22.9353 4.29592 22.3733 4.29592 21.2326V18.5851C4.29592 17.8311 3.88647 17.4195 3.14421 17.4195C2.39984 17.4195 2 17.8311 2 18.5851V21.4255C2 23.9356 3.31484 25.2312 5.84421 25.2312ZM18.5232 25.2312H21.3732C23.9047 25.2312 25.2174 23.926 25.2174 21.4255V18.5851C25.2174 17.8311 24.808 17.4195 24.0657 17.4195C23.3234 17.4195 22.9215 17.8332 22.9215 18.5851V21.2326C22.9215 22.3733 22.3105 22.9353 21.2305 22.9353H18.5232C17.7788 22.9353 17.3673 23.3448 17.3673 24.087C17.3673 24.8197 17.7788 25.2312 18.5232 25.2312Z"/><path d="M13.6171 6.61438C11.4597 6.61438 9.74121 8.34243 9.74121 10.4764C9.74121 12.0875 10.6865 13.4886 12.1485 14.0809V19.869C12.1581 20.0382 12.2251 20.1828 12.355 20.3084L13.367 21.309C13.517 21.4473 13.7253 21.459 13.8796 21.3027L15.7604 19.4314C15.9327 19.2687 15.9242 19.0327 15.7583 18.8818L14.6664 17.7814L16.2027 16.2643C16.3515 16.123 16.344 15.8827 16.1835 15.7105L14.6917 14.2091C16.4814 13.4569 17.4758 12.1037 17.4758 10.4764C17.4758 8.35204 15.7457 6.61438 13.6171 6.61438ZM13.6075 8.50087C14.251 8.50087 14.7742 9.02938 14.7742 9.6772C14.7742 10.3379 14.251 10.8706 13.6075 10.8706C12.966 10.8706 12.4236 10.3379 12.4236 9.6772C12.4236 9.02938 12.9564 8.50087 13.6075 8.50087Z"/></symbol>
     <symbol id="i-close" viewBox="0 0 28 28"><path d="M7.5 7.5l13 13m0-13l-13 13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
     <symbol id="i-tray" viewBox="0 0 28 28"><path d="M6.2 4h15.6a2 2 0 0 1 1.94 1.5l2.2 8.6c.04.16.06.33.06.5V21a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-6.4c0-.17.02-.34.06-.5l2.2-8.6A2 2 0 0 1 6.2 4zm.78 2.4L5.1 13.7h4.6c.5 0 .93.36 1.02.85a3.34 3.34 0 0 0 6.56 0c.09-.49.52-.85 1.02-.85h4.6l-1.88-7.3H6.98z"/></symbol>
+    <symbol id="i-moon-o" viewBox="0 0 28 28"><path d="M20.3616 17.7179C14.1387 17.7179 10.2701 13.9749 10.2701 7.95241C10.2701 6.24499 10.5505 4.71475 10.9819 3.88155C11.183 3.50374 11.2393 3.2764 11.2393 2.99773C11.2393 2.50344 10.8233 2 10.2256 2C10.0812 2 9.81851 2.04781 9.45664 2.18937C5.05531 3.97461 2 8.55547 2 13.5048C2 20.6391 7.18906 25.8399 14.3234 25.8399C19.4042 25.8399 23.5979 23.1259 25.5153 18.7135C25.6791 18.3603 25.7173 18.0561 25.7173 17.8745C25.7173 17.297 25.2671 16.9161 24.7984 16.9161C24.5581 16.9161 24.3437 16.9489 24.0034 17.0945C23.1048 17.4727 21.7194 17.7179 20.3616 17.7179ZM4.25326 13.4375C4.25326 10.103 5.93234 6.87896 8.65532 5.04474C8.33938 6.0038 8.1718 7.05686 8.1718 8.21772C8.1718 15.4365 12.6071 19.7769 19.9803 19.7769C20.9996 19.7769 21.8631 19.6594 22.6881 19.3766C20.9785 22.01 17.817 23.5942 14.3811 23.5942C8.52686 23.5942 4.25326 19.3206 4.25326 13.4375Z"/></symbol>
+    <symbol id="i-sun-o" viewBox="0 0 28 28"><path d="M14.034 20.2262C17.3952 20.2262 20.1824 17.439 20.1824 14.0683C20.1824 10.6879 17.3952 7.9007 14.034 7.9007C10.6633 7.9007 7.87609 10.6879 7.87609 14.0683C7.87609 17.439 10.6633 20.2262 14.034 20.2262ZM14.034 18.0494C11.8511 18.0494 10.0433 16.2416 10.0433 14.0683C10.0433 11.8853 11.8511 10.0754 14.034 10.0754C16.2074 10.0754 18.0173 11.8853 18.0173 14.0683C18.0173 16.2416 16.2074 18.0494 14.034 18.0494ZM15.2172 2.18312C15.2172 1.54047 14.6788 1 14.034 1C13.401 1 12.8626 1.54047 12.8626 2.18312V4.57023C12.8626 5.20538 13.401 5.74374 14.034 5.74374C14.6788 5.74374 15.2172 5.20538 15.2172 4.57023V2.18312ZM19.9033 6.55094C19.4596 7.0021 19.4617 7.7521 19.9096 8.2096C20.3608 8.65327 21.1204 8.65866 21.5758 8.20327L23.267 6.5078C23.7203 6.05663 23.7182 5.28742 23.2607 4.83953C22.817 4.38836 22.0574 4.39258 21.6137 4.84585L19.9033 6.55094ZM25.8967 15.2397C26.5393 15.2397 27.0798 14.7013 27.0798 14.0683C27.0798 13.4331 26.5393 12.8948 25.8967 12.8948H23.5192C22.884 12.8948 22.3457 13.4331 22.3457 14.0683C22.3457 14.7013 22.884 15.2397 23.5192 15.2397H25.8967ZM21.5619 19.9387C21.1183 19.4854 20.3587 19.4896 19.9033 19.945C19.4596 20.3887 19.4617 21.1461 19.9096 21.6015L21.6222 23.3045C22.0658 23.7461 22.8254 23.7343 23.2733 23.2865C23.7245 22.8353 23.7224 22.0757 23.2649 21.6299L21.5619 19.9387ZM15.2172 23.5642C15.2172 22.9215 14.6788 22.3832 14.034 22.3832C13.401 22.3832 12.8626 22.9215 12.8626 23.5642V25.9513C12.8626 26.5865 13.401 27.1269 14.034 27.1269C14.6788 27.1269 15.2172 26.5865 15.2172 25.9513V23.5642ZM4.8032 21.6203C4.35531 22.0661 4.3532 22.8257 4.78515 23.2769C5.23304 23.7247 6.00225 23.7365 6.45553 23.2949L8.1489 21.6015C8.60639 21.1558 8.6085 20.3983 8.16694 19.945C7.71905 19.4992 6.94984 19.495 6.49656 19.9387L4.8032 21.6203ZM2.1714 12.8948C1.53836 12.8948 1 13.4331 1 14.0683C1 14.7013 1.53836 15.2397 2.1714 15.2397H4.5489C5.19367 15.2397 5.73413 14.7013 5.73413 14.0683C5.73413 13.4331 5.19367 12.8948 4.5489 12.8948H2.1714ZM6.49234 8.20327C6.94773 8.64905 7.70733 8.65327 8.1489 8.2096C8.60639 7.77132 8.6085 6.9925 8.16694 6.55094L6.47358 4.84585C6.03952 4.40219 5.27031 4.38836 4.81703 4.83953C4.37125 5.28742 4.36703 6.05663 4.80109 6.49819L6.49234 8.20327Z"/></symbol>
+    <symbol id="i-list-o" viewBox="0 0 28 28"><path d="M15.0442 8.22223H26.8309C27.4033 8.22223 27.8767 7.76802 27.8767 7.18607C27.8767 6.61373 27.4033 6.16162 26.8309 6.16162H15.0442C14.4719 6.16162 14.0101 6.61373 14.0101 7.18607C14.0101 7.76802 14.4719 8.22223 15.0442 8.22223ZM15.0442 21.7754H26.8309C27.4033 21.7754 27.8767 21.3233 27.8767 20.7489C27.8767 20.1669 27.4033 19.7148 26.8309 19.7148H15.0442C14.4719 19.7148 14.0101 20.1669 14.0101 20.7489C14.0101 21.3233 14.4719 21.7754 15.0442 21.7754Z"/><path d="M6.16468 12.3489C8.98398 12.3489 11.3273 9.99603 11.3273 7.17463C11.3273 4.34572 8.98398 2.01416 6.16468 2.01416C3.33156 2.01416 1 4.34572 1 7.17463C1 9.99603 3.34117 12.3489 6.16468 12.3489ZM6.16468 10.3596C4.43476 10.3596 2.98936 8.90455 2.98936 7.17463C2.98936 5.44681 4.44437 3.99181 6.16468 3.99181C7.88289 3.99181 9.34 5.45642 9.34 7.17463C9.34 8.90455 7.88289 10.3596 6.16468 10.3596ZM6.16468 25.8927C8.98398 25.8927 11.3273 23.5495 11.3273 20.7281C11.3273 17.8896 8.98398 15.5559 6.16468 15.5559C3.33156 15.5559 1 17.8992 1 20.7281C1 23.5495 3.34117 25.8927 6.16468 25.8927ZM6.16468 23.9034C4.43476 23.9034 2.98936 22.4484 2.98936 20.7281C2.98936 19.0002 4.44437 17.5452 6.16468 17.5452C7.88289 17.5452 9.34 19.0002 9.34 20.7281C9.34 22.4484 7.88289 23.9034 6.16468 23.9034Z"/></symbol>
+    <symbol id="i-box-f" viewBox="0 0 28 28"><path d="M14.8412 26.7105C14.9548 26.6849 15.0589 26.6371 15.1747 26.5734L24.2492 21.4734C25.3876 20.8354 25.9651 20.1625 25.9651 18.4886V9.14238C25.9651 8.83511 25.9437 8.58761 25.8861 8.35511L14.8412 14.5942V26.7105ZM13.1239 26.7105V14.5942L2.07898 8.35511C2.01922 8.58761 2 8.83511 2 9.14238V18.4886C2 20.1625 2.58711 20.8354 3.71586 21.4734L12.8 26.5734C12.9041 26.6371 13.0102 26.6849 13.1239 26.7105ZM13.9873 13.072L18.9659 10.2824L7.79023 3.97418L3.56328 6.35168C3.28648 6.50074 3.05867 6.65191 2.85852 6.84035L13.9873 13.072ZM20.753 9.2891L25.1066 6.84035C24.9181 6.65191 24.6903 6.50074 24.4135 6.35168L16.1928 1.73145C15.4632 1.31918 14.7167 1.09863 13.9894 1.09863C13.2505 1.09863 12.504 1.31918 11.7744 1.73145L9.52624 2.99473L20.753 9.2891Z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.4"/><rect x="6.6" y="10.8" width="10.8" height="2.4" rx="1.2" fill="var(--icon-knockout,#fff)"/></symbol>
+    <symbol id="i-eject" viewBox="0 0 24 24"><path d="M12 4.2 4.6 13.4h14.8L12 4.2zM4.6 16.4h14.8v3.2H4.6z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13m-5.5-5.5L18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.6a10.4 10.4 0 0 0-3.3 20.3c.5.1.7-.2.7-.5v-1.8c-2.9.6-3.5-1.4-3.5-1.4-.5-1.2-1.2-1.5-1.2-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.5 1.1 3.1.9.1-.7.4-1.1.7-1.4-2.3-.3-4.7-1.2-4.7-5.1 0-1.1.4-2 1.1-2.7-.1-.3-.5-1.3.1-2.8 0 0 .9-.3 2.9 1.1a9.9 9.9 0 0 1 5.2 0c2-1.4 2.9-1.1 2.9-1.1.6 1.5.2 2.5.1 2.8.7.7 1.1 1.6 1.1 2.7 0 3.9-2.4 4.8-4.7 5.1.4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10.4 10.4 0 0 0 12 1.6z"/></symbol>
+    <symbol id="i-map" viewBox="0 0 32 32"><path d="M4 7.5 11 5l10 3 7-2.5v19.5L21 27.5l-10-3-7 2.5z" fill="#7dd3a8"/><path d="M11 5v19.5M21 8v19.5" stroke="#2f7d5b" stroke-width="1.6"/><path d="M4 7.5 11 5l10 3 7-2.5v19.5L21 27.5l-10-3-7 2.5z" fill="none" stroke="#2f7d5b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="15" r="2.6" fill="#ef4444"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 32 32"><rect x="5" y="4" width="22" height="25" rx="4" fill="#475569"/><rect x="8" y="7" width="16" height="12" rx="2" fill="#93c5fd"/><path d="M16 17a5 5 0 0 1 5-5" fill="none" stroke="#1d4ed8" stroke-width="1.6"/><circle cx="16" cy="17" r="1.6" fill="#1d4ed8"/><circle cx="12" cy="24" r="2" fill="#ef4444"/><circle cx="20" cy="24" r="2" fill="#f8fafc"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="6" fill="#fde68a"/><rect x="9" y="16" width="3.4" height="7" rx="1.2" fill="#b45309"/><rect x="14.3" y="11" width="3.4" height="12" rx="1.2" fill="#b45309"/><rect x="19.6" y="8" width="3.4" height="15" rx="1.2" fill="#b45309"/></symbol>
+    <symbol id="i-note" viewBox="0 0 32 32"><rect x="6" y="4" width="20" height="24" rx="4" fill="#e0e7ff"/><path d="M10.5 11h11M10.5 15.5h11M10.5 20h7" stroke="#4f46e5" stroke-width="2" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
 
 <a class="skip-link" href="#content">Skip to the collection</a>
 
-<div class="app">
-  <aside class="sidebar" aria-label="Games">
-    <div class="brand">
-      <p class="brand-name">Jasper's Pokédex</p>
-      <p class="brand-version">Release v1.2.0</p>
+<div class="page">
+
+  <!-- ============ Shelf: insert a cartridge ============ -->
+  <section class="shelf-view" id="shelfView" aria-labelledby="shelfTitle">
+    <header class="shelf-top">
+      <div class="glass brand-card">
+        <p class="brand-name">Jasper’s Pokedex</p>
+        <p class="brand-release">Release v26.11.29a</p>
+      </div>
+      <div class="top-actions"><button type="button" class="pill" data-theme-toggle><svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon-o"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun-o"/></svg><span class="pill-label" data-theme-label>Dark Mode</span></button><button type="button" class="pill save-pill" data-save-toggle aria-haspopup="true" aria-expanded="false" aria-controls="saveMenu"><svg class="icon sync-icon" aria-hidden="true"><use data-sync-icon href="#i-sync-token-needed"/></svg><span class="pill-label" data-sync-label>Save Data</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+    </header>
+    <div class="shelf-head">
+      <h1 class="display" id="shelfTitle">Insert a Pokémon Game Cartridge <svg class="title-eject" aria-hidden="true"><use href="#i-eject"/></svg></h1>
+      <div class="shelf-tools">
+        <div class="glass-bar search-bar">
+          <label class="search">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="shelfSearch" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+                   placeholder="Search by Pokémon name or Pokédex number" aria-label="Search games and Pokémon">
+          </label>
+        </div>
+        <div class="glass-bar segmented" role="group" aria-label="Shelf layout">
+          <button type="button" data-shelf-mode="grid" aria-pressed="true">Grid</button>
+          <button type="button" data-shelf-mode="list" aria-pressed="false">List</button>
+        </div>
+      </div>
     </div>
-    <h2 class="sidebar-heading" id="gameListHeading">Titles</h2>
-    <nav class="game-list" id="gameList" aria-labelledby="gameListHeading">
-      <span class="game is-skeleton"><span class="game-art"></span></span>
-      <span class="game is-skeleton"><span class="game-art"></span></span>
-      <span class="game is-skeleton"><span class="game-art"></span></span>
-      <span class="game is-skeleton"><span class="game-art"></span></span>
-    </nav>
-  </aside>
+    <div class="shelf-results" id="shelfResults" hidden></div>
+    <div class="shelf" id="shelf" aria-label="Games"></div>
+  </section>
 
-  <div class="main" id="main">
-    <header class="topbar" id="topbar">
-      <div class="topbar-row">
-        <button class="game-switch" id="gameSwitch" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="gameMenu">
-          <span class="game-art" id="gameSwitchArt" aria-hidden="true"></span>
-          <span class="game-switch-text">
-            <span class="game-switch-app">Jasper's Pokédex</span>
-            <span class="game-switch-name" id="gameSwitchName">Pokémon White 2</span>
-          </span>
-          <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-        </button>
-        <h1 class="page-title" id="pageTitle">Pokémon White 2</h1>
+  <!-- ============ Game workspace ============ -->
+  <div class="game-view" id="gameView">
+    <aside class="sidebar" aria-label="Game">
+      <div class="glass brand-card">
+        <div class="brand-row">
+          <div>
+            <p class="brand-name">Jasper’s Pokedex</p>
+            <p class="brand-release">Release v26.11.29a</p>
+          </div>
+          <a class="round-btn" href="#" data-eject aria-label="Back to all games"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></a>
+        </div>
+      </div>
+      <nav class="glass nav-card" aria-label="Views">
+        <h2 class="nav-game" data-game-name>&nbsp;</h2>
+        <p class="caption">Living Pokédexes</p>
+        <div class="nav-list">
+          <a class="nav-item" href="#" data-view="regional"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-map"/></svg></span><span>Regional Pokédex</span></a>
+          <a class="nav-item" href="#" data-view="national"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-radar"/></svg></span><span>National Pokédex</span></a>
+        </div>
+        <p class="caption">Game Progression</p>
+        <div class="nav-list">
+          <a class="nav-item" href="#" data-view="progress"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-chart"/></svg></span><span>Game Progression</span></a>
+          <a class="nav-item" href="#" data-view="notes"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-note"/></svg></span><span>Notes</span></a>
+        </div>
+      </nav>
+      <div class="glass playing-card">
+        <p class="caption">Currently playing…</p>
+        <p class="playing-name"><span data-game-icon></span><span data-game-name>&nbsp;</span></p>
+        <div class="playing-slot" data-cart></div>
+        <a class="eject-btn" href="#" data-eject>Push Card to Eject <svg class="icon" aria-hidden="true"><use href="#i-eject"/></svg></a>
+      </div>
+    </aside>
 
-        <div class="actions">
-          <button class="pill-btn manage-btn" id="manageBtn" type="button" aria-pressed="false" aria-disabled="true">
-            <span class="manage-art" id="manageArt" aria-hidden="true"><img src="Icons/pokeball.svg" width="20" height="20" alt=""></span>
-            <span class="pill-label">Manage PC</span>
-          </button>
-          <button class="round-btn" id="themeBtn" type="button" aria-label="Switch to dark mode">
-            <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
-            <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
-          </button>
-          <div class="sync" id="sync" data-state="none">
-            <button class="pill-btn sync-pill" id="syncPill" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="syncMenu">
-              <svg class="icon sync-icon" aria-hidden="true"><use id="syncIcon" href="#i-sync-token-needed"/></svg>
-              <span class="pill-label" id="syncLabel">Enter Token</span>
-              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-            </button>
-            <div class="popover sync-menu" id="syncMenu" hidden>
-              <p class="sync-status" id="syncStatus">Enter Token</p>
-              <p class="sync-last" id="syncLast"></p>
-              <form class="sync-form" id="syncForm" autocomplete="off">
-                <label class="sr-only" for="githubTokenInput">GitHub token</label>
-                <input id="githubTokenInput" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token">
-                <button type="submit" id="syncConnect">Activate Token</button>
-                <button type="button" id="syncChange" hidden>Change Token</button>
-              </form>
-              <p class="sync-note" id="syncNote">Use a token that can read and write this repository's contents. It stays in this browser and is never committed to GitHub.</p>
+    <div class="workspace" id="main">
+      <header class="game-top">
+        <a class="round-btn eject-round" href="#" data-eject aria-label="Back to all games"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></a>
+        <div class="game-heading">
+          <h1 class="game-title" id="gameTitle">&nbsp;</h1>
+          <p class="game-sub" id="gameSub">&nbsp;</p>
+        </div>
+        <p class="banner" data-banner hidden><svg class="icon" aria-hidden="true"><use href="#i-sync-warn"/></svg><span data-banner-text></span><button type="button" class="banner-close" data-banner-close aria-label="Dismiss announcement"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></p>
+        <div class="top-actions"><button type="button" class="pill" data-theme-toggle><svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon-o"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun-o"/></svg><span class="pill-label" data-theme-label>Dark Mode</span></button><a class="pill" data-github href="https://github.com/lingjasper/Jasper-Pokedex" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span class="pill-label">Github</span></a><button type="button" class="pill save-pill" data-save-toggle aria-haspopup="true" aria-expanded="false" aria-controls="saveMenu"><svg class="icon sync-icon" aria-hidden="true"><use data-sync-icon href="#i-sync-token-needed"/></svg><span class="pill-label" data-sync-label>Save Data</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+      </header>
+
+      <nav class="tabs" aria-label="Views">
+        <a href="#" data-view="regional">Regional</a>
+        <a href="#" data-view="national">National</a>
+        <a href="#" data-view="progress">Progression</a>
+        <a href="#" data-view="notes">Notes</a>
+      </nav>
+
+      <div class="glass work-card">
+        <div class="collection" id="collection">
+          <div class="toolbar" id="toolbar">
+            <div class="glass-bar search-bar">
+              <label class="search">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <input id="searchInput" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                       placeholder="Search by Pokémon name or Pokédex number" aria-label="Search this Pokédex" role="combobox" aria-expanded="false" aria-controls="searchResults" aria-autocomplete="list">
+                <button class="search-clear" id="searchClear" type="button" aria-label="Clear search" hidden><svg class="icon" aria-hidden="true"><use href="#i-clear"/></svg></button>
+              </label>
+              <div class="popover search-results" id="searchResults" role="listbox" aria-label="Search results" hidden></div>
+            </div>
+            <div class="glass-bar segmented" role="group" aria-label="Layout">
+              <button id="boxViewBtn" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-box-f"/></svg><span>Box</span></button>
+              <button id="listViewBtn" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-list-o"/></svg><span>List</span></button>
+            </div>
+            <div class="glass-bar">
+              <button class="manage-btn" id="manageBtn" type="button" aria-pressed="false" aria-disabled="true">
+                <span class="manage-art" aria-hidden="true"><svg class="icon"><use href="#i-tray"/></svg><img src="Icons/pokeball.svg" alt="" data-fallback></span>
+                <span class="manage-label">Manage PC Box</span>
+              </button>
             </div>
           </div>
+
+          <section class="summary" id="summary" aria-label="Progress"></section>
+
+          <main class="content" id="content" tabindex="-1">
+            <div class="boxes" id="boxContainer" aria-busy="true"><section class="box is-skeleton" aria-hidden="true"><header class="box-head"><span class="box-title">&nbsp;</span></header><div class="box-grid"><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span><span class="slot is-empty"></span></div></section></div>
+            <div class="list" id="listContainer" hidden></div>
+            <div class="notice" id="loadError" role="alert" hidden></div>
+          </main>
         </div>
-      </div>
-      <script>
-        /* Still before first paint: show what the last visit already knew
-           (which game, whether sync is set up) instead of the defaults. */
-        (function () {
-          var boot = window.__jasperBoot || {}, last = boot.last;
-          if (last && typeof last.name === 'string') {
-            document.getElementById('pageTitle').textContent = last.name;
-            document.getElementById('gameSwitchName').textContent = last.name.replace(/^Pok[eé]mon\s+/i, '') || last.name;
-          }
-          if (boot.hasToken && !document.documentElement.hasAttribute('data-demo')) {
-            document.getElementById('sync').dataset.state = 'busy';
-            document.getElementById('syncLabel').textContent = 'Syncing…';
-            document.getElementById('syncIcon').setAttribute('href', '#i-sync-inprogress');
-          }
-        })();
-      </script>
 
-      <div class="topbar-row tools">
-        <div class="search">
-          <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <input id="searchInput" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-                 placeholder="Name or number" aria-label="Search this Pokédex" role="combobox" aria-expanded="false" aria-controls="searchResults" aria-autocomplete="list">
-          <button class="search-clear" id="searchClear" type="button" aria-label="Clear search" hidden>
-            <svg class="icon" aria-hidden="true"><use href="#i-clear"/></svg>
-          </button>
-        </div>
-        <div class="segmented" role="group" aria-label="View">
-          <button id="boxViewBtn" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span>Box</span></button>
-          <button id="listViewBtn" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span>List</span></button>
-        </div>
-        <div class="popover search-results" id="searchResults" role="listbox" aria-label="Search results" hidden></div>
-      </div>
-
-      <nav class="popover game-menu" id="gameMenu" aria-label="Game" hidden></nav>
-    </header>
-
-    <section class="summary" id="summary" aria-label="Collection progress">
-      <p class="summary-count"><strong id="sumDone">–</strong> of <span id="sumTotal">–</span> registered</p>
-      <div class="meter" aria-hidden="true"><span id="sumBar"></span></div>
-      <p class="summary-rest" id="sumRest">&nbsp;</p>
-    </section>
-
-    <main class="content" id="content" tabindex="-1">
-      <div class="boxes" id="boxContainer" aria-busy="true">
-        <section class="box is-skeleton" aria-hidden="true">
-          <header class="box-head"><span class="box-title">Box 1</span><span class="box-count">&nbsp;</span></header>
-          <div class="box-grid">
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
+        <section class="page-view" id="progressView" hidden aria-label="Game progression"></section>
+        <section class="page-view" id="notesView" hidden aria-label="Notes">
+          <div class="notes-card">
+            <h2 class="card-title">Notes</h2>
+            <p class="caption">Anything to remember for this game: trades to make, where you left off, version exclusives.</p>
+            <label class="sr-only" for="notesInput">Notes for this game</label>
+            <textarea id="notesInput" rows="14" placeholder="Write a note…"></textarea>
+            <p class="caption" id="notesStatus">Saved in this browser.</p>
           </div>
         </section>
-        <section class="box is-skeleton" aria-hidden="true">
-          <header class="box-head"><span class="box-title">Box 2</span><span class="box-count">&nbsp;</span></header>
-          <div class="box-grid">
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-            <span class="slot is-empty"></span>
-          </div>
-        </section>
-      </div>
-      <div class="list" id="listContainer" hidden></div>
-      <div class="notice" id="loadError" role="alert" hidden></div>
-    </main>
 
-    <footer class="foot">
-      <span>Jasper's Pokédex</span>
-      <span>Release v1.2.0</span>
-    </footer>
+        <aside class="side" id="side" aria-label="Pokédex and next steps">
+          <section class="card progress-card" id="progressCard"></section>
+          <section class="card assist" id="assist" tabindex="-1"></section>
+        </aside>
+      </div>
+    </div>
   </div>
-
-  <aside class="inspector" id="inspector" aria-label="Collection overview and Pokédex entry">
-    <section class="overview" id="overview" aria-label="Collection overview"></section>
-    <section class="detail" id="detail" aria-label="Pokédex entry" tabindex="-1" hidden></section>
-  </aside>
 </div>
 
 <div class="scrim" id="scrim"></div>
 
-<div class="bulkbar" id="bulkBar" role="region" aria-label="Manage PC" hidden>
+<div class="popover save-menu" id="saveMenu" hidden>
+  <p class="save-status" id="syncStatus">Enter Token</p>
+  <p class="caption" id="syncLast"></p>
+  <form class="sync-form" id="syncForm" autocomplete="off">
+    <label class="sr-only" for="githubTokenInput">GitHub token</label>
+    <input id="githubTokenInput" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token">
+    <button type="submit" id="syncConnect">Activate</button>
+    <button type="button" id="syncChange" hidden>Change Token</button>
+  </form>
+  <p class="caption" id="syncNote">Use a token that can read and write this repository's contents. It stays in this browser and is never committed to GitHub.</p>
+  <div class="save-file" id="saveFile">
+    <button type="button" id="exportSave">Download save file</button>
+    <button type="button" id="copySave">Copy save</button>
+    <label class="file-btn">Import save file<input type="file" id="importSave" accept="application/json,.json"></label>
+  </div>
+</div>
+
+<div class="bulkbar" id="bulkBar" role="region" aria-label="Manage PC Box" hidden>
   <p class="bulkbar-text" id="bulkText">Catch or release your Pokémon.</p>
   <div class="bulkbar-actions">
     <button type="button" class="bulk-cancel" id="bulkCancel">Cancel</button>
