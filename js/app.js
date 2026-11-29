@@ -975,6 +975,7 @@ function renderSync({ state, label, message, lastSynced }) {
     dom.syncStatus.textContent = 'Preview: saved in this browser';
     dom.syncLast.textContent = '';
     dom.syncForm.hidden = true;
+    $('exportSave').hidden = true;   // previews cannot hand out files; Copy save still works
     dom.syncNote.textContent = 'On the live site, Manage PC Box saves to saves/<game>.json in the GitHub repository. In this preview, changes stay in this browser and artwork is replaced by placeholders.';
     updateManageButton();
     return;
