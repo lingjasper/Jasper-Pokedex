@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gameId": "pokemon-white-2",
-  "updatedAt": "2026-11-29T23:26:45.959Z",
+  "updatedAt": "2026-11-29T23:26:49.162Z",
   "pokemon": {
     "102-darumaka": true,
     "103-darmanitan": true,
@@ -147,7 +147,7 @@
     "029-golduck": true,
     "031-marill": true,
     "032-azumarill": true,
-    "033-riolu": false,
+    "033-riolu": true,
     "035-dunsparce": true,
     "037-pansage": true,
     "039-pansear": true,
