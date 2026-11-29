@@ -502,8 +502,7 @@ input, textarea { -webkit-appearance: none; appearance: none; font: inherit; col
 
 /* header */
 .game-top {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 40;
   display: flex;
   align-items: center;
@@ -558,7 +557,18 @@ input, textarea { -webkit-appearance: none; appearance: none; font: inherit; col
 /* the big glass card */
 .work-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 12px; border-radius: 28px; }
 .collection { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.toolbar {
+  --tb-l: 12px; --tb-r: 12px; --tb-bg: color-mix(in srgb, var(--page) 55%, var(--surface));
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin: -6px calc(-1 * var(--tb-r)) 0 calc(-1 * var(--tb-l));
+  padding: 6px var(--tb-r) 6px var(--tb-l);
+  background: var(--tb-bg);
+}
+/* keep a box's title clear of the sticky toolbar when jumping to it */
+.box, .list-group { scroll-margin-top: 72px; }
 .toolbar .search-bar { flex-basis: 100%; }
 .toolbar > .segmented { flex: 1 1 auto; }
 .toolbar > .segmented button { flex: 1 1 0; }
@@ -969,7 +979,13 @@ input, textarea { -webkit-appearance: none; appearance: none; font: inherit; col
   .eject-round { width: 38px; height: 38px; }
   .tabs { padding: 3px; }
   .tabs a { min-height: 32px; padding: 0 10px; font-size: 13.5px; }
-  .toolbar { flex-wrap: nowrap; gap: 6px; }
+  .toolbar {
+    --tb-l: var(--gutter-l); --tb-r: var(--gutter-r); --tb-bg: color-mix(in srgb, var(--page) 82%, transparent);
+    flex-wrap: nowrap; gap: 6px;
+    padding-top: calc(6px + env(safe-area-inset-top));
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
   .toolbar .search-bar { flex: 1 1 auto; }
   .toolbar .glass-bar { --bar: 42px; --pill: 34px; }
   .toolbar .search { padding: 0 10px; gap: 8px; }
@@ -1008,6 +1024,7 @@ input, textarea { -webkit-appearance: none; appearance: none; font: inherit; col
   .toolbar .search-bar { flex: 1 1 260px; }
   .toolbar > .segmented { flex: none; }
   .work-card { padding: 16px; }
+  .toolbar { --tb-l: 16px; --tb-r: 16px; }
   .shelf-group-title { display: none; }
 }
 
@@ -1104,7 +1121,7 @@ input, textarea { -webkit-appearance: none; appearance: none; font: inherit; col
   .workspace { gap: var(--gap); }
   .work-card { padding: calc(32px * var(--u)); gap: calc(32px * var(--u)); }
   .collection { gap: max(10px, calc(16px * var(--u))); }
-  .toolbar { gap: calc(16px * var(--u)); }
+  .toolbar { --tb-l: calc(32px * var(--u)); --tb-r: calc(32px * var(--u)); gap: calc(16px * var(--u)); border-radius: 0; }
   .toolbar .search-bar { flex-basis: 200px; }
   .box { padding: max(12px, calc(20px * var(--u))) max(14px, calc(32px * var(--u))) max(14px, calc(32px * var(--u))); border-radius: max(18px, calc(32px * var(--u))); }
   /* wide main column: boxes side by side instead of one stretched box */
@@ -1126,6 +1143,7 @@ input, textarea { -webkit-appearance: none; appearance: none; font: inherit; col
 
 @media (min-width: 1280px) {
   .work-card { grid-template-columns: minmax(0, 1fr) var(--right-w); align-items: start; }
+  .toolbar { --tb-r: 0px; --tb-bg: color-mix(in srgb, var(--surface) 54%, var(--page)); }
   .summary { display: none; }
   .side {
     position: sticky;
