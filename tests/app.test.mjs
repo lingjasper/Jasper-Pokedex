@@ -314,27 +314,41 @@ const memoryStorage = (seed = {}) => {
 const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 const encodeSave = save => Buffer.from(JSON.stringify(save), 'utf8').toString('base64');
 
-function syncHarness({ token = 'tkn', responses }) {
-  const storage = memoryStorage(token ? { jasper_pokedex_github_token: token } : {});
+// The token owner and the repositories it can see. Repository lookups and
+// /user are answered here; everything else goes to `responses`.
+const REPO_LOOKUP = /^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/?]+)$/;
+function syncHarness({ token = 'tkn', login = 'lingjasper', repos = { 'lingjasper/Jasper-Pokedex': { push: true } }, location = { hostname: 'localhost', pathname: '/' }, seed = {}, responses }) {
+  const storage = memoryStorage({ ...(token ? { jasper_pokedex_github_token: token } : {}), ...seed });
   const calls = [];
   const statuses = [];
+  const messages = [];
   let local = {};
   const sync = createSync({
     savePath: game => `saves/${game}.json`,
     entries: async () => parseDex('| #001 | Snivy |\n| #016 | Unfezant (Male) |'),
     getState: () => local,
     applyRemote: (game, state) => { local = state; },
-    onStatus: status => statuses.push(status.state)
+    onStatus: status => { statuses.push(status.state); messages.push(status.message); }
   }, {
     storage,
-    location: { hostname: 'localhost', pathname: '/' },
+    location,
     fetchImpl: async (url, options = {}) => {
       calls.push({ url, method: options.method || 'GET', headers: options.headers, body: options.body ? JSON.parse(options.body) : null });
+      if (url === 'https://api.github.com/user') return reply(200, { login });
+      const lookup = url.match(REPO_LOOKUP);
+      if (lookup) {
+        const found = Object.entries(repos).find(([full]) => full.toLowerCase() === `${lookup[1]}/${lookup[2]}`.toLowerCase());
+        if (!found) return reply(404, { message: 'Not Found' });
+        const [owner, name] = found[0].split('/');
+        return reply(200, { name, owner: { login: owner }, default_branch: found[1].branch || 'main', permissions: { push: found[1].push } });
+      }
       return responses(url, options);
     }
   });
-  return { sync, storage, calls, statuses, local: () => local, setLocal: value => { local = value; } };
+  const contents = () => calls.filter(call => call.url.includes('/contents/'));
+  return { sync, storage, calls, contents, statuses, messages, local: () => local, setLocal: value => { local = value; } };
 }
+const SHA = (game, repo = 'lingjasper/jasper-pokedex') => `jasper_pokedex_save_sha_${game}@${repo}`;
 
 test('detectRepo follows GitHub Pages and falls back to the main repository', () => {
   assert.deepEqual(detectRepo({ hostname: 'someone.github.io', pathname: '/Jasper-Pokedex/index.html' }), { owner: 'someone', name: 'Jasper-Pokedex', branch: 'main' });
@@ -353,9 +367,9 @@ test('sync.load migrates the remote save and remembers its SHA', async () => {
   const h = syncHarness({ responses: () => reply(200, { sha: 'abc', content: encodeSave({ pokemon: { '016-M': true, '001': false }, updatedAt: '2026-11-01T00:00:00.000Z' }) }) });
   assert.equal(await h.sync.load('pokemon-sun'), true);
   assert.deepEqual(h.local(), { '016-unfezant-male': true, '001-snivy': false });
-  assert.equal(h.storage.get('jasper_pokedex_save_sha_pokemon-sun'), 'abc');
-  assert.equal(h.calls[0].url, 'https://api.github.com/repos/lingjasper/Jasper-Pokedex/contents/saves/pokemon-sun.json?ref=main');
-  assert.equal(h.calls[0].headers.Authorization, 'Bearer tkn');
+  assert.equal(h.storage.get(SHA('pokemon-sun')), 'abc');
+  assert.equal(h.contents()[0].url, 'https://api.github.com/repos/lingjasper/Jasper-Pokedex/contents/saves/pokemon-sun.json?ref=main');
+  assert.equal(h.contents()[0].headers.Authorization, 'Bearer tkn');
   assert.deepEqual(h.statuses, ['busy', 'ok']);
 });
 
@@ -372,7 +386,7 @@ test('sync.save writes the documented payload with the loaded SHA', async () => 
   const saved = JSON.parse(Buffer.from(put.body.content, 'base64').toString('utf8'));
   assert.deepEqual(Object.keys(saved), ['version', 'gameId', 'updatedAt', 'pokemon']);
   assert.deepEqual(saved.pokemon, { '001-snivy': true });
-  assert.equal(h.storage.get('jasper_pokedex_save_sha_pokemon-sun'), 'def');
+  assert.equal(h.storage.get(SHA('pokemon-sun')), 'def');
 });
 
 test('a conflict keeps the stale SHA and the local state', async () => {
@@ -381,7 +395,7 @@ test('a conflict keeps the stale SHA and the local state', async () => {
   h.setLocal({ '001-snivy': true });
   assert.equal(await h.sync.save('pokemon-sun'), false);
   assert.equal(h.statuses.at(-1), 'error');
-  assert.equal(h.storage.get('jasper_pokedex_save_sha_pokemon-sun'), 'abc');
+  assert.equal(h.storage.get(SHA('pokemon-sun')), 'abc');
   assert.deepEqual(h.local(), { '001-snivy': true });
 });
 
@@ -406,6 +420,104 @@ test('White 2 falls back to the legacy save.json and writes the per-game file', 
   const put = h.calls.find(call => call.method === 'PUT');
   assert.ok(put.url.endsWith('/contents/saves/pokemon-white-2.json'));
   assert.equal(put.body.sha, undefined, 'the new file is created, not updated');
+});
+
+const emptySave = (url, options) => (options.method === 'PUT' ? reply(200, { content: { sha: 'def' } }) : reply(200, { sha: 'abc', content: encodeSave({ pokemon: {} }) }));
+
+test("a user's own token saves to their own fork, not the original repository", async () => {
+  const h = syncHarness({ login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true }, 'lingjasper/Jasper-Pokedex': { push: false } }, responses: emptySave });
+  assert.equal(await h.sync.load('pokemon-sun'), true);
+  h.setLocal({ '001-snivy': true });
+  assert.equal(await h.sync.save('pokemon-sun'), true);
+  assert.ok(h.contents().length >= 2);
+  for (const call of h.contents()) assert.ok(call.url.startsWith('https://api.github.com/repos/vttc08/Jasper-Pokedex/contents/'), call.url);
+  assert.deepEqual(h.sync.repo, { owner: 'vttc08', name: 'Jasper-Pokedex', branch: 'main' });
+  assert.equal(h.storage.get(SHA('pokemon-sun', 'vttc08/jasper-pokedex')), 'def');
+});
+
+test("a user's token wins over the GitHub Pages owner and uses the fork's default branch", async () => {
+  const h = syncHarness({
+    login: 'vttc08',
+    location: { hostname: 'lingjasper.github.io', pathname: '/Jasper-Pokedex/' },
+    repos: { 'vttc08/Jasper-Pokedex': { push: true, branch: 'trunk' }, 'lingjasper/Jasper-Pokedex': { push: false } },
+    responses: emptySave
+  });
+  assert.equal(await h.sync.load('pokemon-sun'), true);
+  assert.equal(h.contents()[0].url, 'https://api.github.com/repos/vttc08/Jasper-Pokedex/contents/saves/pokemon-sun.json?ref=trunk');
+});
+
+test('a collaborator token without its own fork saves to the page repository', async () => {
+  const h = syncHarness({ login: 'friend', repos: { 'lingjasper/Jasper-Pokedex': { push: true } }, responses: emptySave });
+  assert.equal(await h.sync.load('pokemon-sun'), true);
+  assert.equal(h.sync.repo.owner, 'lingjasper');
+});
+
+test('a token that cannot write any candidate repository explains what to do and keeps the token', async () => {
+  const h = syncHarness({ login: 'vttc08', repos: { 'lingjasper/Jasper-Pokedex': { push: false } }, responses: () => { throw new Error('no contents request expected'); } });
+  assert.equal(await h.sync.load('pokemon-sun'), false);
+  assert.equal(h.statuses.at(-1), 'error');
+  assert.match(h.messages.at(-1), /cannot save to vttc08\/Jasper-Pokedex.*Fork lingjasper\/Jasper-Pokedex/);
+  assert.equal(h.sync.hasToken(), true);
+  assert.equal(h.contents().length, 0);
+  assert.equal(h.storage.get('jasper_pokedex_github_repo'), null);
+});
+
+test('the resolved repository is remembered and looked up only once', async () => {
+  const h = syncHarness({ login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true } }, responses: emptySave });
+  await Promise.all([h.sync.load('pokemon-sun'), h.sync.save('pokemon-moon')]);
+  await h.sync.load('pokemon-sun');
+  assert.equal(h.calls.filter(call => call.url.endsWith('/user')).length, 1);
+  const { token: fingerprint, ...remembered } = JSON.parse(h.storage.get('jasper_pokedex_github_repo'));
+  assert.deepEqual(remembered, { owner: 'vttc08', name: 'Jasper-Pokedex', branch: 'main' });
+  assert.ok(fingerprint && fingerprint !== 'tkn', 'the token itself is not stored twice');
+});
+
+test('changing the token resolves the repository again', async () => {
+  const h = syncHarness({ seed: { jasper_pokedex_github_repo: JSON.stringify({ owner: 'lingjasper', name: 'Jasper-Pokedex', branch: 'main' }) }, login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true } }, responses: emptySave });
+  assert.equal(await h.sync.connect('new-token', 'pokemon-sun'), true);
+  assert.equal(h.sync.repo.owner, 'vttc08');
+  h.sync.disconnect(['pokemon-sun']);
+  assert.equal(h.storage.get('jasper_pokedex_github_repo'), null);
+  assert.equal(h.storage.get(SHA('pokemon-sun', 'vttc08/jasper-pokedex')), null);
+});
+
+test('a repository remembered for another token is not reused', async () => {
+  // Another tab stored a repository for a different token.
+  const h = syncHarness({ seed: { jasper_pokedex_github_repo: JSON.stringify({ owner: 'lingjasper', name: 'Jasper-Pokedex', branch: 'main', token: 'someone-else' }) }, login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true } }, responses: emptySave });
+  assert.equal(await h.sync.load('pokemon-sun'), true);
+  assert.equal(h.sync.repo.owner, 'vttc08');
+});
+
+test("a fork's GitHub Pages site never falls back to the original repository", async () => {
+  const h = syncHarness({
+    login: 'friend',
+    location: { hostname: 'forker.github.io', pathname: '/Jasper-Pokedex/' },
+    repos: { 'lingjasper/Jasper-Pokedex': { push: true } },
+    responses: () => { throw new Error('no contents request expected'); }
+  });
+  assert.equal(await h.sync.load('pokemon-sun'), false);
+  assert.equal(h.calls.some(call => call.url.includes('/repos/lingjasper/')), false);
+});
+
+test('the default branch is URL-encoded on reads', async () => {
+  const h = syncHarness({ login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true, branch: 'release#2' } }, responses: emptySave });
+  await h.sync.load('pokemon-sun');
+  assert.ok(h.contents()[0].url.endsWith('?ref=release%232'));
+});
+
+test('a 401 from a replaced token does not clear the new token', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const h = syncHarness({
+    token: 'old', login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true } },
+    responses: async (url, options) => (options.headers.Authorization === 'Bearer old' ? (await gate, reply(401, { message: 'Bad credentials' })) : emptySave(url, options))
+  });
+  const stale = h.sync.load('pokemon-sun');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  h.storage.set('jasper_pokedex_github_token', 'new');   // e.g. another tab
+  release();
+  assert.equal(await stale, false);
+  assert.equal(h.sync.hasToken(), true);
 });
 
 /* ---------- shell ---------- */
