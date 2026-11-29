@@ -36,7 +36,7 @@ js/pokedex.js — Pokédex details read from PokéAPI.
 data/games.json — The game registry. Every game is on the shelf (`shelf` row, `platform` decides the cartridge drawing); it opens when `enabled`. `regionalDex` names its Regional Pokédex, `announcement` is the banner text.
 data/species.json — The National Pokédex: species names in National order. Each game's National Pokédex is generated from it up to its generation.
 Pokedexes/ — One Markdown table per game. Each row becomes a storage entry.
-saves/ — One save file per game, written by the site through the GitHub API.
+saves/ — One save file per game in your sync repository, written by the site through the GitHub API.
 Sprites/, Game Icons/, Icons/ — Artwork. A sprite is found by name: `Sprites/<name>.png` or `Sprites/<name>-<form>.png`.
 
 Development
@@ -44,6 +44,8 @@ Development
 Run locally: `python3 -m http.server` in the repository folder, then open http://localhost:8000.
 Run the tests: `node --test tests/app.test.mjs` (Node 20 or newer, no install needed).
 Demo mode: add `data-demo` to the `<html>` tag to run without sync, PokéAPI or artwork. Manage PC then saves to the browser only.
+
+To sync progress to your own account, fork this project and keep the repository name used by the site. Open a game and activate a GitHub token in **Save Data** with Contents read and write access to your fork.
 
 URLs: no hash is the shelf; `#<game>` is its Regional Pokédex; `#<game>-national`, `#<game>-progress`, `#<game>-notes` are the other views.
 

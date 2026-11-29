@@ -392,7 +392,6 @@ function setGameChrome(game) {
   $$('[data-game-name]').forEach(node => { node.textContent = game.name; });
   $$('[data-game-icon]').forEach(node => { node.innerHTML = labelArt(game); });
   $$('[data-cart]').forEach(node => { node.innerHTML = cartHTML(game); });
-  $$('.top-actions [data-github]').forEach(link => { link.href = `https://github.com/${sync.repo.owner}/${sync.repo.name}`; });
   dom.gameTitle.innerHTML = `<span class="long-name">${esc(game.name)}</span><span class="short-name">${esc(shortName(game))}</span>`;
 }
 
@@ -967,6 +966,11 @@ const SYNC_ICONS = { none: '#i-sync-token-needed', ok: '#i-check', busy: '#i-syn
 
 function renderSync({ state, label, message, lastSynced }) {
   app.syncState = state;
+  const { owner, name } = sync.repo;
+  $$('[data-github]').forEach(link => {
+    link.href = `https://github.com/${owner}/${name}`;
+    link.hidden = false;
+  });
   $$('[data-save-toggle]').forEach(button => {
     button.dataset.sync = state;
     button.setAttribute('aria-label', `Save Data: ${state === 'demo' ? 'saved in this browser' : label}`);
@@ -977,7 +981,7 @@ function renderSync({ state, label, message, lastSynced }) {
     dom.syncLast.textContent = '';
     dom.syncForm.hidden = true;
     $('exportSave').hidden = true;   // previews cannot hand out files; Copy save still works
-    dom.syncNote.textContent = 'On the live site, Manage PC Box saves to saves/<game>.json in the GitHub repository. In this preview, changes stay in this browser and artwork is replaced by placeholders.';
+    dom.syncNote.textContent = 'On the live site, Manage PC Box saves to saves/<game>.json in your sync repository. In this preview, changes stay in this browser and artwork is replaced by placeholders.';
     updateManageButton();
     return;
   }

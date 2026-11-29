@@ -19,11 +19,10 @@
   /* Runs before first paint: theme (no flash), route (shelf or game), and the
      first data requests, so they travel alongside the CSS and JS. */
   (function () {
-    var root = document.documentElement, theme = null, last = null, token = null;
+    var root = document.documentElement, theme = null, last = null;
     try {
       theme = localStorage.getItem('jasper-pokedex-theme');
       last = JSON.parse(localStorage.getItem('jasper_pokedex_boot'));
-      token = localStorage.getItem('jasper_pokedex_github_token');
       if (localStorage.getItem('jasper_pokedex_sidebar') === 'collapsed') root.dataset.sidebar = 'collapsed';
     } catch (e) {}
     if (theme !== 'dark' && theme !== 'light') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -35,7 +34,7 @@
     var json = function (url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
     var dex = last && typeof last.dex === 'string' && hash ? last.dex : null;
     var boot = window.__jasperBoot = {
-      last: last, hasToken: !!token, dexPath: dex,
+      last: last, dexPath: dex,
       registry: json('data/games.json'),
       species: json('data/species.json'),
       dex: dex ? fetch('Pokedexes/' + encodeURIComponent(dex)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }) : null
@@ -157,7 +156,7 @@
           <p class="game-sub" id="gameSub">&nbsp;</p>
         </div>
         <p class="banner" data-banner hidden><svg class="icon" aria-hidden="true"><use href="#i-sync-warn"/></svg><span data-banner-text></span><button type="button" class="banner-close" data-banner-close aria-label="Dismiss announcement"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></p>
-        <div class="top-actions"><button type="button" class="pill" data-theme-toggle><svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon-o"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun-o"/></svg><span class="pill-label" data-theme-label>Dark Mode</span></button><a class="pill" data-github href="https://github.com/lingjasper/Jasper-Pokedex" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span class="pill-label">Github</span></a><button type="button" class="pill save-pill" data-save-toggle aria-haspopup="true" aria-expanded="false" aria-controls="saveMenu"><svg class="icon sync-icon" aria-hidden="true"><use data-sync-icon href="#i-sync-token-needed"/></svg><span class="pill-label" data-sync-label>Save Data</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="top-actions"><button type="button" class="pill" data-theme-toggle><svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon-o"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun-o"/></svg><span class="pill-label" data-theme-label>Dark Mode</span></button><a class="pill" data-github target="_blank" rel="noopener" hidden><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span class="pill-label">GitHub</span></a><button type="button" class="pill save-pill" data-save-toggle aria-haspopup="true" aria-expanded="false" aria-controls="saveMenu"><svg class="icon sync-icon" aria-hidden="true"><use data-sync-icon href="#i-sync-token-needed"/></svg><span class="pill-label" data-sync-label>Save Data</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
       </header>
 
       <nav class="tabs" aria-label="Views">
@@ -231,7 +230,7 @@
     <button type="submit" id="syncConnect">Activate</button>
     <button type="button" id="syncChange" hidden>Change Token</button>
   </form>
-  <p class="caption" id="syncNote">Use a token that can read and write this repository's contents. It stays in this browser and is never committed to GitHub.</p>
+  <p class="caption" id="syncNote">Use a token with Contents read and write access to your save repository. The token is stored only in this browser.</p>
   <div class="save-file" id="saveFile">
     <button type="button" id="exportSave">Download save file</button>
     <button type="button" id="copySave">Copy save</button>
