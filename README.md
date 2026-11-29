@@ -45,7 +45,11 @@ Run locally: `python3 -m http.server` in the repository folder, then open http:/
 Run the tests: `node --test tests/app.test.mjs` (Node 20 or newer, no install needed).
 Demo mode: add `data-demo` to the `<html>` tag to run without sync, PokéAPI or artwork. Manage PC then saves to the browser only.
 
-To sync progress to your own account, fork this project and keep the repository name used by the site. Open a game and activate a GitHub token in **Save Data** with Contents read and write access to your fork.
+To sync progress to your own account, create a repository named `pokedex-save` on GitHub (private is fine). Open a game and activate a GitHub token in **Save Data** with Contents read and write access to that repository only. The site finds `<your login>/pokedex-save` on its own; enter `owner/name` in Save Data to use a different repository. You do not need a fork.
+
+A save repository holds `pokedex-save.json` (a marker the site writes on the first save) and `saves/<game>.json`. If no `pokedex-save` repository exists, the site falls back to your fork of this project, as before.
+
+Visitors without a token start with an empty collection. They never see another person's progress.
 
 URLs: no hash is the shelf; `#<game>` is its Regional Pokédex; `#<game>-national`, `#<game>-progress`, `#<game>-notes` are the other views.
 

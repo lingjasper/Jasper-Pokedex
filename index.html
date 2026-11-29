@@ -229,8 +229,12 @@
     <input id="githubTokenInput" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token">
     <button type="submit" id="syncConnect">Activate</button>
     <button type="button" id="syncChange" hidden>Change Token</button>
+    <label class="sr-only" for="saveRepoInput">Save repository, optional</label>
+    <input id="saveRepoInput" name="repo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Other save repository (optional)">
   </form>
-  <p class="caption" id="syncNote">Use a token with Contents read and write access to your save repository. The token is stored only in this browser.</p>
+  <p class="caption" id="syncRepo" hidden></p>
+  <p class="caption" id="syncNote">Your progress is saved to a repository on your own GitHub account, named pokedex-save unless you enter another. Use a token with Contents read and write access to that repository only. The token is stored only in this browser.</p>
+  <a class="caption save-link" id="newRepoLink" href="https://github.com/new" target="_blank" rel="noopener">Create your pokedex-save repository on GitHub</a>
   <div class="save-file" id="saveFile">
     <button type="button" id="exportSave">Download save file</button>
     <button type="button" id="copySave">Copy save</button>

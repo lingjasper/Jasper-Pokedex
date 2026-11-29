@@ -3,8 +3,12 @@
  *
  * Contract (unchanged from earlier releases):
  *   - the token lives only in this browser's localStorage
- *   - saves go to a repository the token can write to, preferring the token
- *     owner's own copy (see resolveRepo), never a hardcoded account
+ *   - saves go to the token owner's data repository, <login>/pokedex-save,
+ *     which holds no site code (see resolveRepo). A repository typed into
+ *     Save Data wins; a fork or the page's repository is the fallback for
+ *     people who synced before data repositories existed.
+ *   - a data repository carries a root marker file, pokedex-save.json, so a
+ *     repository that only shares the name is never written to
  *   - each game saves to its own file, saves/<game>.json, on the default branch
  *   - payload: { version: 1, gameId, updatedAt, pokemon: { <entry id>: boolean } }
  *   - commit message: "Update <game id> Pokedex progress"
@@ -23,6 +27,23 @@ const LAST_SYNC_PREFIX = 'jasper_pokedex_last_synced_at_';
 const LEGACY_GAME = 'pokemon-white-2';   // its first save lived in /save.json
 const LEGACY_PATH = 'save.json';
 const DEFAULT_REPO = { owner: 'lingjasper', name: 'Jasper-Pokedex', branch: 'main' };
+
+export const DATA_REPO_NAME = 'pokedex-save';
+export const MARKER_PATH = 'pokedex-save.json';
+const MARKER_APP = 'jasper-pokedex';
+const CHOSEN_KEY = 'jasper_pokedex_save_repo';   // "owner/name" typed into Save Data
+// Files a freshly created repository may already contain.
+const STARTER_FILE = /^(readme(\.\w+)?|licen[sc]e(\.\w+)?|\.gitignore|\.gitattributes|saves)$/i;
+
+/** Link that opens GitHub's "new repository" form with the name filled in. */
+export const NEW_REPO_URL = `https://github.com/new?name=${DATA_REPO_NAME}&visibility=private&description=${encodeURIComponent("My Pokédex save data for Jasper's Pokédex")}`;
+
+/** "owner/name" or a github.com URL -> { owner, name }, or null. */
+export function parseRepoName(value) {
+  const match = String(value || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '')
+    .match(/^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)$/);
+  return match ? { owner: match[1], name: match[2] } : null;
+}
 
 /**
  * The repository the page itself points at, before any token is known: on
@@ -70,7 +91,7 @@ const parseRepo = (value, token) => {
   try {
     const repo = JSON.parse(value || 'null');
     if (!repo || !repo.owner || !repo.name || !repo.branch || repo.token !== fingerprint(token)) return null;
-    return { owner: repo.owner, name: repo.name, branch: repo.branch };
+    return { owner: repo.owner, name: repo.name, branch: repo.branch, kind: repo.kind === 'data' ? 'data' : 'site', marker: repo.marker === true, empty: repo.empty === true };
   } catch { return null; }
 };
 
@@ -78,7 +99,8 @@ export function createSync(host, { storage = safeStorage(globalThis.localStorage
   const pageRepo = detectRepo(location);
   const token = () => storage.get(TOKEN_KEY) || '';
   const storedRepo = () => (token() ? parseRepo(storage.get(REPO_KEY), token()) : null);
-  let repo = storedRepo() || pageRepo;
+  let repo = storedRepo() || { ...pageRepo, kind: 'site' };
+  const chosenRepo = () => parseRepoName(storage.get(CHOSEN_KEY));
   let resolving = null;
   const API = 'https://api.github.com';
   const repoApi = () => `${API}/repos/${repo.owner}/${repo.name}`;
@@ -128,21 +150,76 @@ export function createSync(host, { storage = safeStorage(globalThis.localStorage
   const getRemote = game => readSave(`${contentsUrl(game)}${ref()}`);
   const getLegacy = () => readSave(`${repoApi()}/contents/${LEGACY_PATH}${ref()}`);
 
-  const forgetRepo = () => { storage.remove(REPO_KEY); repo = pageRepo; resolving = null; };
+  const forgetRepo = () => { storage.remove(REPO_KEY); repo = { ...pageRepo, kind: 'site' }; resolving = null; };
+  const remember = (found, forToken) => {
+    const { owner, name, branch, kind, marker, empty } = found;
+    if (token() === forToken) storage.set(REPO_KEY, JSON.stringify({ owner, name, branch, kind, marker: marker === true, empty: empty === true, token: fingerprint(forToken) }));
+  };
 
   /**
-   * Pick the repository this token saves to. The token owner's own copy wins
-   * (same repository name as the page, usually a fork named Jasper-Pokedex),
-   * then the repository the page points at, so a collaborator's token still
-   * works. A repository only qualifies when the token can push to it.
+   * What a would-be data repository holds:
+   *   'ok'      our marker file is there
+   *   'empty'   no commits yet
+   *   'new'     only starter files (README, licence, a saves folder)
+   *   'foreign' something else: not ours to write into uninvited
+   */
+  async function inspect(candidate) {
+    const base = `${API}/repos/${candidate.owner}/${candidate.name}/contents`;
+    try {
+      const file = await request(`${base}/${MARKER_PATH}`);
+      let marker = null;
+      try { marker = JSON.parse(fromBase64(file.content)); } catch { /* not JSON */ }
+      return marker?.app === MARKER_APP ? 'ok' : 'foreign';
+    } catch (error) { if (error.status !== 404) throw error; }
+    try {
+      const listing = await request(`${base}/`);
+      return Array.isArray(listing) && listing.every(item => STARTER_FILE.test(item.name)) ? 'new' : 'foreign';
+    } catch (error) {
+      if (error.status === 404) return 'empty';
+      throw error;
+    }
+  }
+
+  /** First save into a data repository: write the marker file. */
+  async function ensureMarker(forToken) {
+    if (repo.kind !== 'data' || repo.marker) return;
+    const body = {
+      message: 'Set up Pokédex save repository',
+      content: toBase64(`${JSON.stringify({ app: MARKER_APP, version: 1, createdAt: new Date().toISOString() }, null, 2)}\n`)
+    };
+    // A repository without commits has no branch to name yet.
+    if (!repo.empty) body.branch = repo.branch;
+    try {
+      await request(`${repoApi()}/contents/${MARKER_PATH}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch (error) {
+      if (error.status !== 422) throw error;   // 422: another device wrote it first
+    }
+    repo.marker = true;
+    repo.empty = false;
+    remember(repo, forToken);
+  }
+
+  /**
+   * Pick the repository this token saves to, in this order:
+   *   1. the repository typed into Save Data, if any (no fallback: a typo
+   *      must not send saves somewhere unexpected)
+   *   2. <login>/pokedex-save, the token owner's data repository
+   *   3. the token owner's copy of the site (a fork), then the repository
+   *      the page points at: how syncing worked before data repositories
+   * A repository only qualifies when the token can push to it.
    */
   async function resolveRepo(forToken) {
     const user = await request(`${API}/user`);
     const login = String(user.login || '');
+    const chosen = chosenRepo();
+    const refuse = message => { const error = new Error(message); error.status = 'no-repo'; return error; };
     const candidates = [];
     // Off GitHub Pages the page repository is the original project; on a
     // fork's page it is that fork, so a fork never silently writes upstream.
-    for (const candidate of [{ owner: login, name: pageRepo.name }, pageRepo]) {
+    const wanted = chosen
+      ? [{ ...chosen, kind: 'data', chosen: true }]
+      : [{ owner: login, name: DATA_REPO_NAME, kind: 'data' }, { owner: login, name: pageRepo.name, kind: 'site' }, { ...pageRepo, kind: 'site' }];
+    for (const candidate of wanted) {
       if (candidate.owner && !candidates.some(seen => sameRepo(seen, candidate))) candidates.push(candidate);
     }
     for (const candidate of candidates) {
@@ -153,15 +230,26 @@ export function createSync(host, { storage = safeStorage(globalThis.localStorage
       const found = {
         owner: info.owner?.login || candidate.owner,
         name: info.name || candidate.name,
-        branch: info.default_branch || DEFAULT_REPO.branch
+        branch: info.default_branch || DEFAULT_REPO.branch,
+        kind: candidate.kind
       };
+      if (found.kind === 'data') {
+        const holds = await inspect(found);
+        // A repository the user named is theirs to choose; one found by
+        // name alone must look like a save repository.
+        if (holds === 'foreign' && !candidate.chosen) {
+          throw refuse(`${found.owner}/${found.name} exists but is not a Pokédex save repository. Enter a different repository in Save Data, or rename that one.`);
+        }
+        found.marker = holds === 'ok';
+        found.empty = holds === 'empty';
+      }
       // Another tab or connect() may have switched tokens meanwhile.
-      if (token() === forToken) storage.set(REPO_KEY, JSON.stringify({ ...found, token: fingerprint(forToken) }));
+      remember(found, forToken);
       return found;
     }
-    const error = new Error(`This token cannot save to ${login}/${pageRepo.name}. Fork ${DEFAULT_REPO.owner}/${DEFAULT_REPO.name} to your GitHub account, give the token Contents read and write access to that fork, then activate it again.`);
-    error.status = 'no-repo';
-    throw error;
+    throw refuse(chosen
+      ? `This token cannot save to ${chosen.owner}/${chosen.name}. Check the repository name, and that the token has Contents read and write access to it.`
+      : `No save repository found for ${login}. Create a repository named ${DATA_REPO_NAME} on your GitHub account, give this token Contents read and write access to it, then activate the token again.`);
   }
 
   /** Resolve once per token; concurrent callers share the same lookup. */
@@ -215,7 +303,9 @@ export function createSync(host, { storage = safeStorage(globalThis.localStorage
     report(game, 'busy', 'Saving to GitHub…');
     let ok = false;
     try {
+      const forToken = token();
       await ensureRepo();
+      await ensureMarker(forToken);
       let sha = storage.get(shaKey(game));
       if (!sha) {
         try { sha = (await getRemote(game)).sha; }
@@ -288,17 +378,35 @@ export function createSync(host, { storage = safeStorage(globalThis.localStorage
 
   return {
     /** The repository saves go to; it can change after connect(). */
-    get repo() { return { ...repo }; },
+    get repo() { return { owner: repo.owner, name: repo.name, branch: repo.branch }; },
+    /** 'data' for a save-only repository, 'site' when saves share a repository with the site's code. */
+    get repoKind() { return repo.kind === 'data' ? 'data' : 'site'; },
+    /** The repository typed into Save Data ("owner/name"), or ''. */
+    get chosenRepo() { const chosen = chosenRepo(); return chosen ? `${chosen.owner}/${chosen.name}` : ''; },
     hasToken: () => !!token(),
     load,
     save,
-    /** Store a token and load the active game's save with it. */
-    async connect(value, game) {
+    /**
+     * Store a token and load the active game's save with it. `repoText`
+     * ("owner/name", optional) names the save repository; '' clears an
+     * earlier choice and undefined leaves it as it is.
+     */
+    async connect(value, game, repoText) {
       const next = String(value || '').trim();
       if (!next) {
         activeGame = game;
         report(game, token() ? 'error' : 'none', 'Paste your GitHub token first.');
         return false;
+      }
+      if (repoText !== undefined) {
+        const text = String(repoText).trim();
+        if (text && !parseRepoName(text)) {
+          activeGame = game;
+          report(game, 'error', 'Write the save repository as owner/name, for example your-name/pokedex-save.');
+          return false;
+        }
+        if (text) { const chosen = parseRepoName(text); storage.set(CHOSEN_KEY, `${chosen.owner}/${chosen.name}`); }
+        else storage.remove(CHOSEN_KEY);
       }
       storage.set(TOKEN_KEY, next);
       storage.remove(shaKey(game));

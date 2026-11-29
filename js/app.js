@@ -17,7 +17,7 @@ import {
   BOX_SIZE, changedIds, esc, linkDexes, migrateState, nationalEntries, nationalMaxFor,
   parseDex, placeholderArt, progressBy, safeStorage, searchEntries, spriteCandidates, toBoxes
 } from './core.js';
-import { createSync } from './sync.js';
+import { NEW_REPO_URL, createSync } from './sync.js';
 import { createPokedex, familyFor } from './pokedex.js';
 
 const root = document.documentElement;
@@ -66,7 +66,7 @@ const dom = {
   search: $('searchInput'), searchClear: $('searchClear'), results: $('searchResults'),
   boxBtn: $('boxViewBtn'), listBtn: $('listViewBtn'), manageBtn: $('manageBtn'),
   saveMenu: $('saveMenu'), syncStatus: $('syncStatus'), syncLast: $('syncLast'), syncForm: $('syncForm'),
-  token: $('githubTokenInput'), syncConnect: $('syncConnect'), syncChange: $('syncChange'), syncNote: $('syncNote'),
+  token: $('githubTokenInput'), saveRepo: $('saveRepoInput'), newRepo: $('newRepoLink'), syncRepo: $('syncRepo'), syncConnect: $('syncConnect'), syncChange: $('syncChange'), syncNote: $('syncNote'),
   saveFile: $('saveFile'), importSave: $('importSave'),
   bulkBar: $('bulkBar'), bulkText: $('bulkText'), bulkCancel: $('bulkCancel'), bulkSave: $('bulkSave'),
   toast: $('toast'), themeColor: $('themeColor')
@@ -351,7 +351,9 @@ async function openGame(game, view) {
   setGameChrome(game);
   dom.loadError.hidden = true;
   const stored = readStored(game);
-  const useSnapshot = !stored && (DEMO || !sync.hasToken());
+  // Visitors start with an empty collection. The saves committed to this
+  // repository belong to one person and are only used by the offline preview.
+  const useSnapshot = !stored && DEMO;
   let data;
   let snapshot;
   try {
@@ -996,6 +998,13 @@ function renderSync({ state, label, message, lastSynced }) {
   dom.token.value = active ? '••••••••••••••••' : (state === 'error' ? dom.token.value : '');
   dom.syncConnect.hidden = active;
   dom.syncChange.hidden = !active;
+  dom.saveRepo.disabled = active;
+  if (active || state !== 'error') dom.saveRepo.value = sync.chosenRepo;
+  dom.newRepo.hidden = active;
+  dom.syncRepo.hidden = !active || state === 'error';
+  dom.syncRepo.textContent = sync.repoKind === 'data'
+    ? `Saving to ${owner}/${name}.`
+    : `Saving to ${owner}/${name}, which also holds the site's code. To keep your saves separate, create a pokedex-save repository, give your token access to it, then choose Change Token.`;
   updateManageButton();
   if (state === 'error' && message) toast(message);
 }
@@ -1168,7 +1177,7 @@ function bind() {
   dom.syncForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (!app.ctx || sync.hasToken()) { if (!app.ctx) toast('Insert a game first, then activate your token.'); return; }
-    await sync.connect(dom.token.value, app.ctx.game.id);
+    await sync.connect(dom.token.value, app.ctx.game.id, dom.saveRepo.value);
   });
   dom.syncChange.addEventListener('click', () => {
     if (app.draft) leaveManage();
@@ -1212,6 +1221,7 @@ function bind() {
 let pendingOpen = null;
 
 async function boot() {
+  dom.newRepo.href = NEW_REPO_URL;
   applyTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
   bind();
   updateManageButton();
