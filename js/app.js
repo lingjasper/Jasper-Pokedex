@@ -36,6 +36,7 @@ const KEYS = {
   layout: 'jasper_pokedex_view',
   shelf: 'jasper_pokedex_shelf_layout',
   banner: 'jasper_pokedex_banner_dismissed',
+  sidebar: 'jasper_pokedex_sidebar',
   legacyState: 'b2w2_living_dex_saved_state',
   state: gameId => `jasper_pokedex_state_${gameId}`,
   notes: gameId => `jasper_pokedex_notes_${gameId}`
@@ -502,7 +503,7 @@ function refreshCounts() {
   const stats = progressBy(dexEntries(dex), isCaught);
   const title = dex === 'national' ? 'National Pokédex' : (app.ctx.game.regionalDex || 'Regional Pokédex');
   const meter = `<div class="meter" aria-hidden="true"><i style="--p:${stats.total ? stats.done / stats.total : 0}"></i></div>`;
-  const rest = stats.remaining ? `${stats.percent}% registered, ${stats.remaining} to go` : 'Complete';
+  const rest = stats.remaining ? `${stats.percent}%<span class="rest-word"> registered</span>, ${stats.remaining} to go` : 'Complete';
   dom.progressCard.innerHTML = `<h2 class="progress-title">${esc(title)}</h2>`
     + `<p class="progress-count">${stats.done} of ${stats.total}</p>${meter}<p class="progress-desc">${rest}</p>`;
   const isDex = app.view === 'regional' || app.view === 'national';
@@ -1065,6 +1066,23 @@ function bind() {
     swap(renderShelf);
     if (dom.shelfSearch.value) runShelfSearch();
   }));
+
+  // Sidebar: the round button collapses it to an icon rail; the brand name goes back to the shelf
+  const sidebarToggle = $$('[data-sidebar-toggle]')[0];
+  const syncSidebar = () => {
+    const collapsed = document.documentElement.dataset.sidebar === 'collapsed';
+    const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    sidebarToggle?.setAttribute('aria-expanded', String(!collapsed));
+    sidebarToggle?.setAttribute('aria-label', label);
+    sidebarToggle?.setAttribute('title', label);
+  };
+  syncSidebar();
+  sidebarToggle?.addEventListener('click', () => {
+    const root = document.documentElement;
+    if (root.dataset.sidebar === 'collapsed') delete root.dataset.sidebar; else root.dataset.sidebar = 'collapsed';
+    store.set(KEYS.sidebar, root.dataset.sidebar || 'expanded');
+    syncSidebar();
+  });
 
   // Eject: back to the shelf
   $$('[data-eject]').forEach(link => link.addEventListener('click', event => {

@@ -24,6 +24,7 @@
       theme = localStorage.getItem('jasper-pokedex-theme');
       last = JSON.parse(localStorage.getItem('jasper_pokedex_boot'));
       token = localStorage.getItem('jasper_pokedex_github_token');
+      if (localStorage.getItem('jasper_pokedex_sidebar') === 'collapsed') root.dataset.sidebar = 'collapsed';
     } catch (e) {}
     if (theme !== 'dark' && theme !== 'light') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     root.dataset.theme = theme;
@@ -69,6 +70,7 @@
     <symbol id="i-sun-o" viewBox="0 0 28 28"><path d="M14.034 20.2262C17.3952 20.2262 20.1824 17.439 20.1824 14.0683C20.1824 10.6879 17.3952 7.9007 14.034 7.9007C10.6633 7.9007 7.87609 10.6879 7.87609 14.0683C7.87609 17.439 10.6633 20.2262 14.034 20.2262ZM14.034 18.0494C11.8511 18.0494 10.0433 16.2416 10.0433 14.0683C10.0433 11.8853 11.8511 10.0754 14.034 10.0754C16.2074 10.0754 18.0173 11.8853 18.0173 14.0683C18.0173 16.2416 16.2074 18.0494 14.034 18.0494ZM15.2172 2.18312C15.2172 1.54047 14.6788 1 14.034 1C13.401 1 12.8626 1.54047 12.8626 2.18312V4.57023C12.8626 5.20538 13.401 5.74374 14.034 5.74374C14.6788 5.74374 15.2172 5.20538 15.2172 4.57023V2.18312ZM19.9033 6.55094C19.4596 7.0021 19.4617 7.7521 19.9096 8.2096C20.3608 8.65327 21.1204 8.65866 21.5758 8.20327L23.267 6.5078C23.7203 6.05663 23.7182 5.28742 23.2607 4.83953C22.817 4.38836 22.0574 4.39258 21.6137 4.84585L19.9033 6.55094ZM25.8967 15.2397C26.5393 15.2397 27.0798 14.7013 27.0798 14.0683C27.0798 13.4331 26.5393 12.8948 25.8967 12.8948H23.5192C22.884 12.8948 22.3457 13.4331 22.3457 14.0683C22.3457 14.7013 22.884 15.2397 23.5192 15.2397H25.8967ZM21.5619 19.9387C21.1183 19.4854 20.3587 19.4896 19.9033 19.945C19.4596 20.3887 19.4617 21.1461 19.9096 21.6015L21.6222 23.3045C22.0658 23.7461 22.8254 23.7343 23.2733 23.2865C23.7245 22.8353 23.7224 22.0757 23.2649 21.6299L21.5619 19.9387ZM15.2172 23.5642C15.2172 22.9215 14.6788 22.3832 14.034 22.3832C13.401 22.3832 12.8626 22.9215 12.8626 23.5642V25.9513C12.8626 26.5865 13.401 27.1269 14.034 27.1269C14.6788 27.1269 15.2172 26.5865 15.2172 25.9513V23.5642ZM4.8032 21.6203C4.35531 22.0661 4.3532 22.8257 4.78515 23.2769C5.23304 23.7247 6.00225 23.7365 6.45553 23.2949L8.1489 21.6015C8.60639 21.1558 8.6085 20.3983 8.16694 19.945C7.71905 19.4992 6.94984 19.495 6.49656 19.9387L4.8032 21.6203ZM2.1714 12.8948C1.53836 12.8948 1 13.4331 1 14.0683C1 14.7013 1.53836 15.2397 2.1714 15.2397H4.5489C5.19367 15.2397 5.73413 14.7013 5.73413 14.0683C5.73413 13.4331 5.19367 12.8948 4.5489 12.8948H2.1714ZM6.49234 8.20327C6.94773 8.64905 7.70733 8.65327 8.1489 8.2096C8.60639 7.77132 8.6085 6.9925 8.16694 6.55094L6.47358 4.84585C6.03952 4.40219 5.27031 4.38836 4.81703 4.83953C4.37125 5.28742 4.36703 6.05663 4.80109 6.49819L6.49234 8.20327Z"/></symbol>
     <symbol id="i-list-o" viewBox="0 0 28 28"><path d="M15.0442 8.22223H26.8309C27.4033 8.22223 27.8767 7.76802 27.8767 7.18607C27.8767 6.61373 27.4033 6.16162 26.8309 6.16162H15.0442C14.4719 6.16162 14.0101 6.61373 14.0101 7.18607C14.0101 7.76802 14.4719 8.22223 15.0442 8.22223ZM15.0442 21.7754H26.8309C27.4033 21.7754 27.8767 21.3233 27.8767 20.7489C27.8767 20.1669 27.4033 19.7148 26.8309 19.7148H15.0442C14.4719 19.7148 14.0101 20.1669 14.0101 20.7489C14.0101 21.3233 14.4719 21.7754 15.0442 21.7754Z"/><path d="M6.16468 12.3489C8.98398 12.3489 11.3273 9.99603 11.3273 7.17463C11.3273 4.34572 8.98398 2.01416 6.16468 2.01416C3.33156 2.01416 1 4.34572 1 7.17463C1 9.99603 3.34117 12.3489 6.16468 12.3489ZM6.16468 10.3596C4.43476 10.3596 2.98936 8.90455 2.98936 7.17463C2.98936 5.44681 4.44437 3.99181 6.16468 3.99181C7.88289 3.99181 9.34 5.45642 9.34 7.17463C9.34 8.90455 7.88289 10.3596 6.16468 10.3596ZM6.16468 25.8927C8.98398 25.8927 11.3273 23.5495 11.3273 20.7281C11.3273 17.8896 8.98398 15.5559 6.16468 15.5559C3.33156 15.5559 1 17.8992 1 20.7281C1 23.5495 3.34117 25.8927 6.16468 25.8927ZM6.16468 23.9034C4.43476 23.9034 2.98936 22.4484 2.98936 20.7281C2.98936 19.0002 4.44437 17.5452 6.16468 17.5452C7.88289 17.5452 9.34 19.0002 9.34 20.7281C9.34 22.4484 7.88289 23.9034 6.16468 23.9034Z"/></symbol>
     <symbol id="i-box-f" viewBox="0 0 28 28"><path d="M14.8412 26.7105C14.9548 26.6849 15.0589 26.6371 15.1747 26.5734L24.2492 21.4734C25.3876 20.8354 25.9651 20.1625 25.9651 18.4886V9.14238C25.9651 8.83511 25.9437 8.58761 25.8861 8.35511L14.8412 14.5942V26.7105ZM13.1239 26.7105V14.5942L2.07898 8.35511C2.01922 8.58761 2 8.83511 2 9.14238V18.4886C2 20.1625 2.58711 20.8354 3.71586 21.4734L12.8 26.5734C12.9041 26.6371 13.0102 26.6849 13.1239 26.7105ZM13.9873 13.072L18.9659 10.2824L7.79023 3.97418L3.56328 6.35168C3.28648 6.50074 3.05867 6.65191 2.85852 6.84035L13.9873 13.072ZM20.753 9.2891L25.1066 6.84035C24.9181 6.65191 24.6903 6.50074 24.4135 6.35168L16.1928 1.73145C15.4632 1.31918 14.7167 1.09863 13.9894 1.09863C13.2505 1.09863 12.504 1.31918 11.7744 1.73145L9.52624 2.99473L20.753 9.2891Z"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 4.5v15" stroke="currentColor" stroke-width="1.8"/><path d="M5.8 8.5h1.6M5.8 11h1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.4"/><rect x="6.6" y="10.8" width="10.8" height="2.4" rx="1.2" fill="var(--icon-knockout,#fff)"/></symbol>
     <symbol id="i-eject" viewBox="0 0 24 24"><path d="M12 4.2 4.6 13.4h14.8L12 4.2zM4.6 16.4h14.8v3.2H4.6z"/></symbol>
@@ -116,34 +118,34 @@
 
   <!-- ============ Game workspace ============ -->
   <div class="game-view" id="gameView">
-    <aside class="sidebar" aria-label="Game">
+    <aside class="sidebar" id="sidebar" aria-label="Game">
       <div class="glass brand-card">
         <div class="brand-row">
           <div>
-            <p class="brand-name">Jasper’s Pokedex</p>
+            <a class="brand-name" href="#" data-eject title="Back to all games">Jasper’s Pokedex</a>
             <p class="brand-release">Release v26.11.29a</p>
           </div>
-          <a class="round-btn" href="#" data-eject aria-label="Back to all games"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></a>
+          <button type="button" class="round-btn sidebar-toggle" data-sidebar-toggle aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
         </div>
       </div>
       <nav class="glass nav-card" aria-label="Views">
         <h2 class="nav-game" data-game-name>&nbsp;</h2>
         <p class="caption">Living Pokédexes</p>
         <div class="nav-list">
-          <a class="nav-item" href="#" data-view="regional"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-map"/></svg></span><span>Regional Pokédex</span></a>
-          <a class="nav-item" href="#" data-view="national"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-radar"/></svg></span><span>National Pokédex</span></a>
+          <a class="nav-item" href="#" data-view="regional" title="Regional Pokédex"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-map"/></svg></span><span>Regional Pokédex</span></a>
+          <a class="nav-item" href="#" data-view="national" title="National Pokédex"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-radar"/></svg></span><span>National Pokédex</span></a>
         </div>
         <p class="caption">Game Progression</p>
         <div class="nav-list">
-          <a class="nav-item" href="#" data-view="progress"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-chart"/></svg></span><span>Game Progression</span></a>
-          <a class="nav-item" href="#" data-view="notes"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-note"/></svg></span><span>Notes</span></a>
+          <a class="nav-item" href="#" data-view="progress" title="Game Progression"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-chart"/></svg></span><span>Game Progression</span></a>
+          <a class="nav-item" href="#" data-view="notes" title="Notes"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-note"/></svg></span><span>Notes</span></a>
         </div>
       </nav>
       <div class="glass playing-card">
         <p class="caption">Currently playing…</p>
         <p class="playing-name"><span data-game-icon></span><span data-game-name>&nbsp;</span></p>
         <div class="playing-slot" data-cart></div>
-        <a class="eject-btn" href="#" data-eject>Push Card to Eject <svg class="icon" aria-hidden="true"><use href="#i-eject"/></svg></a>
+        <a class="eject-btn" href="#" data-eject title="Push Card to Eject"><span class="eject-label">Push Card to Eject</span> <svg class="icon" aria-hidden="true"><use href="#i-eject"/></svg></a>
       </div>
     </aside>
 
