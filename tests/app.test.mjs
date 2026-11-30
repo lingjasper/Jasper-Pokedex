@@ -15,7 +15,7 @@ import {
   safeStorage, sameState, searchEntries, slug, spriteCandidates, toBoxes, typesForGeneration
 } from '../js/core.js';
 import { familyFor, pickEvolutionDetails } from '../js/pokedex.js';
-import { createSync, detectRepo } from '../js/sync.js';
+import { NEW_REPO_URL, createSync, detectRepo, parseRepoName } from '../js/sync.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -456,7 +456,7 @@ test('a token that cannot write any candidate repository explains what to do and
   const h = syncHarness({ login: 'vttc08', repos: { 'lingjasper/Jasper-Pokedex': { push: false } }, responses: () => { throw new Error('no contents request expected'); } });
   assert.equal(await h.sync.load('pokemon-sun'), false);
   assert.equal(h.statuses.at(-1), 'error');
-  assert.match(h.messages.at(-1), /cannot save to vttc08\/Jasper-Pokedex.*Fork lingjasper\/Jasper-Pokedex/);
+  assert.match(h.messages.at(-1), /No save repository found for vttc08\. Create a repository named pokedex-save/);
   assert.equal(h.sync.hasToken(), true);
   assert.equal(h.contents().length, 0);
   assert.equal(h.storage.get('jasper_pokedex_github_repo'), null);
@@ -468,7 +468,7 @@ test('the resolved repository is remembered and looked up only once', async () =
   await h.sync.load('pokemon-sun');
   assert.equal(h.calls.filter(call => call.url.endsWith('/user')).length, 1);
   const { token: fingerprint, ...remembered } = JSON.parse(h.storage.get('jasper_pokedex_github_repo'));
-  assert.deepEqual(remembered, { owner: 'vttc08', name: 'Jasper-Pokedex', branch: 'main' });
+  assert.deepEqual(remembered, { owner: 'vttc08', name: 'Jasper-Pokedex', branch: 'main', kind: 'site', marker: false, empty: false });
   assert.ok(fingerprint && fingerprint !== 'tkn', 'the token itself is not stored twice');
 });
 
@@ -537,4 +537,143 @@ test('index.html only references files and icons that exist', () => {
   for (const id of [...read('js/app.js').matchAll(/(?<!\$)\$\('([^']+)'\)/g)].map(match => match[1])) {
     assert.ok(ids.includes(id), `#${id} exists in index.html`);
   }
+});
+
+/* ---------- data repositories ---------- */
+
+const MARKER = Buffer.from(JSON.stringify({ app: 'jasper-pokedex', version: 1 }), 'utf8').toString('base64');
+const DATA = 'https://api.github.com/repos/vttc08/pokedex-save/contents/';
+// A fake repository: `files` maps path -> base64 content; `empty` means no commits yet.
+function dataRepo(files = {}, { empty = false } = {}) {
+  const puts = [];
+  const responses = (url, options) => {
+    const path = decodeURIComponent(url.split('/contents/')[1].split('?')[0]);
+    if (options.method === 'PUT') {
+      const body = JSON.parse(options.body);
+      puts.push({ path, body });
+      files[path] = body.content;
+      return reply(200, { content: { sha: `sha-${puts.length}` } });
+    }
+    if (path === '') {
+      const names = Object.keys(files).map(file => file.split('/')[0]);
+      return empty && !names.length ? reply(404, { message: 'This repository is empty.' }) : reply(200, [...new Set(names)].map(name => ({ name })));
+    }
+    return path in files ? reply(200, { sha: 'abc', content: files[path] }) : reply(404, { message: 'Not Found' });
+  };
+  return { responses, puts, files };
+}
+
+test('parseRepoName accepts owner/name and GitHub URLs only', () => {
+  assert.deepEqual(parseRepoName(' vttc08/pokedex-save '), { owner: 'vttc08', name: 'pokedex-save' });
+  assert.deepEqual(parseRepoName('https://github.com/vttc08/my.saves.git'), { owner: 'vttc08', name: 'my.saves' });
+  for (const bad of ['', 'pokedex-save', 'a/b/c', 'a b/c', '../x/y']) assert.equal(parseRepoName(bad), null, bad);
+  assert.match(NEW_REPO_URL, /^https:\/\/github\.com\/new\?name=pokedex-save&visibility=private/);
+});
+
+test('a token owner with a pokedex-save repository saves there, not to a fork', async () => {
+  const repo = dataRepo({ 'pokedex-save.json': MARKER });
+  const h = syncHarness({ login: 'vttc08', repos: { 'vttc08/pokedex-save': { push: true }, 'vttc08/Jasper-Pokedex': { push: true }, 'lingjasper/Jasper-Pokedex': { push: false } }, responses: repo.responses });
+  assert.equal(await h.sync.load('pokemon-sun'), true);
+  h.setLocal({ '001-snivy': true });
+  assert.equal(await h.sync.save('pokemon-sun'), true);
+  assert.deepEqual(h.sync.repo, { owner: 'vttc08', name: 'pokedex-save', branch: 'main' });
+  assert.equal(h.sync.repoKind, 'data');
+  for (const call of h.contents()) assert.ok(call.url.startsWith(DATA), call.url);
+  assert.deepEqual(repo.puts.map(put => put.path), ['saves/pokemon-sun.json'], 'the marker is already there, only the save is written');
+  assert.equal(h.storage.get(SHA('pokemon-sun', 'vttc08/pokedex-save')), 'sha-1');
+});
+
+test('the first save into an empty repository writes the marker, then the save', async () => {
+  const repo = dataRepo({}, { empty: true });
+  const h = syncHarness({ login: 'vttc08', repos: { 'vttc08/pokedex-save': { push: true } }, responses: repo.responses });
+  assert.equal(await h.sync.load('pokemon-sun'), true);
+  assert.equal(repo.puts.length, 0, 'loading never writes');
+  h.setLocal({ '001-snivy': true });
+  assert.equal(await h.sync.save('pokemon-sun'), true);
+  assert.deepEqual(repo.puts.map(put => put.path), ['pokedex-save.json', 'saves/pokemon-sun.json']);
+  const marker = JSON.parse(Buffer.from(repo.puts[0].body.content, 'base64').toString('utf8'));
+  assert.equal(marker.app, 'jasper-pokedex');
+  assert.equal(marker.version, 1);
+  assert.equal(repo.puts[0].body.branch, undefined, 'no branch is named before the first commit');
+  assert.equal(repo.puts[1].body.branch, 'main');
+  assert.equal(await h.sync.save('pokemon-sun'), true);
+  assert.equal(repo.puts.filter(put => put.path === 'pokedex-save.json').length, 1, 'the marker is written once');
+});
+
+test('a repository with only a README is adopted as a save repository', async () => {
+  const repo = dataRepo({ 'README.md': 'eA==' });
+  const h = syncHarness({ login: 'vttc08', repos: { 'vttc08/pokedex-save': { push: true } }, responses: repo.responses });
+  assert.equal(await h.sync.load('pokemon-sun'), true);
+  h.setLocal({});
+  assert.equal(await h.sync.save('pokemon-sun'), true);
+  assert.equal(repo.puts[0].path, 'pokedex-save.json');
+  assert.equal(repo.puts[0].body.branch, 'main');
+});
+
+test('an unrelated repository that happens to be named pokedex-save is never written to', async () => {
+  for (const files of [{ 'src/main.py': 'eA==', 'README.md': 'eA==' }, { 'pokedex-save.json': Buffer.from('{"app":"something-else"}').toString('base64') }]) {
+    const repo = dataRepo(files);
+    const h = syncHarness({ login: 'vttc08', repos: { 'vttc08/pokedex-save': { push: true }, 'vttc08/Jasper-Pokedex': { push: true } }, responses: repo.responses });
+    assert.equal(await h.sync.load('pokemon-sun'), false);
+    assert.match(h.messages.at(-1), /vttc08\/pokedex-save exists but is not a Pokédex save repository/);
+    assert.equal(await h.sync.save('pokemon-sun'), false);
+    assert.equal(repo.puts.length, 0);
+    assert.equal(h.sync.hasToken(), true);
+  }
+});
+
+test('a repository typed into Save Data wins, and a wrong one does not fall back', async () => {
+  const repo = dataRepo({}, { empty: true });
+  const h = syncHarness({ token: '', login: 'vttc08', repos: { 'vttc08/dex-data': { push: true }, 'vttc08/pokedex-save': { push: true }, 'vttc08/Jasper-Pokedex': { push: true } }, responses: repo.responses });
+  assert.equal(await h.sync.connect('tkn', 'pokemon-sun', 'https://github.com/vttc08/dex-data'), true);
+  assert.deepEqual(h.sync.repo, { owner: 'vttc08', name: 'dex-data', branch: 'main' });
+  assert.equal(h.sync.chosenRepo, 'vttc08/dex-data');
+
+  h.sync.disconnect(['pokemon-sun']);
+  assert.equal(h.sync.chosenRepo, 'vttc08/dex-data', 'the choice survives Change Token');
+  assert.equal(await h.sync.connect('tkn', 'pokemon-sun', 'vttc08/typo'), false);
+  assert.match(h.messages.at(-1), /cannot save to vttc08\/typo/);
+  assert.equal(repo.puts.length, 0);
+
+  assert.equal(await h.sync.connect('tkn', 'pokemon-sun', 'not a repo'), false);
+  assert.match(h.messages.at(-1), /owner\/name/);
+
+  assert.equal(await h.sync.connect('tkn', 'pokemon-sun', ''), true, 'clearing the field returns to pokedex-save');
+  assert.deepEqual(h.sync.repo, { owner: 'vttc08', name: 'pokedex-save', branch: 'main' });
+});
+
+test('without a pokedex-save repository, an existing fork keeps working and is reported as shared with site code', async () => {
+  const h = syncHarness({ login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true } }, responses: emptySave });
+  assert.equal(await h.sync.load('pokemon-sun'), true);
+  assert.equal(h.sync.repoKind, 'site');
+  h.setLocal({});
+  assert.equal(await h.sync.save('pokemon-sun'), true);
+  assert.ok(h.contents().every(call => !call.url.includes('pokedex-save.json')), 'no marker is written into a code repository');
+});
+
+test('CI does not run for save commits, and visitors are not shown committed saves', () => {
+  assert.match(read('.github/workflows/ci.yml'), /paths-ignore: \["saves\/\*\*", "save\.json", "pokedex-save\.json"\]/);
+  assert.match(read('js/app.js'), /const useSnapshot = !stored && DEMO;/);
+});
+
+test('a chosen repository that already holds other files gets no marker and is reported as shared', async () => {
+  const repo = dataRepo({ 'index.html': 'eA==', 'js': 'eA==' });
+  const h = syncHarness({ token: '', login: 'vttc08', repos: { 'vttc08/Jasper-Pokedex': { push: true } }, responses: repo.responses });
+  assert.equal(await h.sync.connect('tkn', 'pokemon-sun', 'vttc08/Jasper-Pokedex'), true);
+  assert.equal(h.sync.repoKind, 'site');
+  h.setLocal({});
+  assert.equal(await h.sync.save('pokemon-sun'), true);
+  assert.deepEqual(repo.puts.map(put => put.path), ['saves/pokemon-sun.json']);
+});
+
+test('the save repository is only reported once it has been resolved', async () => {
+  const repo = dataRepo({ 'pokedex-save.json': MARKER });
+  let resolvedWhileBusy = null;
+  const h = syncHarness({ token: '', login: 'vttc08', repos: { 'vttc08/pokedex-save': { push: true } }, responses: repo.responses });
+  assert.equal(h.sync.resolved, false);
+  const pending = h.sync.connect('tkn', 'pokemon-sun');
+  resolvedWhileBusy = h.sync.resolved;
+  assert.equal(await pending, true);
+  assert.equal(resolvedWhileBusy, false, 'not resolved while the lookup is in flight');
+  assert.equal(h.sync.resolved, true);
 });

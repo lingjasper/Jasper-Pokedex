@@ -264,7 +264,10 @@ input, textarea { -webkit-appearance: none; appearance: none; font: inherit; col
 
 .save-menu { position: fixed; width: min(380px, calc(100vw - 24px)); padding: 16px; display: grid; gap: 6px; }
 .save-status { font-weight: 600; }
-.sync-form { display: flex; gap: 8px; margin-top: 6px; }
+.sync-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.sync-form #githubTokenInput { flex: 1 1 0; }
+.sync-form #saveRepoInput { flex: 1 1 100%; order: 3; }
+.save-link { color: var(--brand); font-weight: 600; text-decoration: underline; }
 .sync-form input {
   flex: 1; min-width: 0; height: 44px; padding: 0 14px;
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface-subtle); font-size: 16px;

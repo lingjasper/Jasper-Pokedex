@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: ["main"]
+    # Progress saves are data, not code: they must not start a run.
+    paths-ignore: ["saves/**", "save.json", "pokedex-save.json"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
