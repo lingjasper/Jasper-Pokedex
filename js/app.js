@@ -1139,7 +1139,7 @@ function bind() {
   const syncSidebar = () => {
     const root = document.documentElement;
     const collapsed = root.dataset.sidebar === 'collapsed'
-      || (root.dataset.responsiveNarrow === 'true' && root.dataset.sidebar !== 'expanded');
+      || (root.dataset.responsiveNarrow === 'true' && root.dataset.sidebarUserOpen !== 'true');
     const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
     sidebarToggle?.setAttribute('aria-expanded', String(!collapsed));
     sidebarToggle?.setAttribute('aria-label', label);
@@ -1149,9 +1149,13 @@ function bind() {
   sidebarToggle?.addEventListener('click', () => {
     const root = document.documentElement;
     const collapsed = root.dataset.sidebar === 'collapsed'
-      || (root.dataset.responsiveNarrow === 'true' && root.dataset.sidebar !== 'expanded');
+      || (root.dataset.responsiveNarrow === 'true' && root.dataset.sidebarUserOpen !== 'true');
     const nextCollapsed = !collapsed;
-    if (root.dataset.responsiveNarrow === 'true') root.dataset.sidebar = nextCollapsed ? 'collapsed' : 'expanded';
+    if (root.dataset.responsiveNarrow === 'true') {
+      root.dataset.sidebar = nextCollapsed ? 'collapsed' : 'expanded';
+      if (nextCollapsed) delete root.dataset.sidebarUserOpen;
+      else root.dataset.sidebarUserOpen = 'true';
+    }
     else if (nextCollapsed) root.dataset.sidebar = 'collapsed';
     else delete root.dataset.sidebar;
     store.set(KEYS.sidebar, nextCollapsed ? 'collapsed' : 'expanded');
@@ -1273,11 +1277,13 @@ function bind() {
     const root = document.documentElement;
     if (event.matches) {
       delete root.dataset.responsiveNarrow;
+      delete root.dataset.sidebarUserOpen;
       syncSidebar();
       if (app.selected) revealRightSidebarForEntry();
       dom.scrim.classList.remove('is-on'); dom.side.classList.remove('is-open'); dom.main.inert = false;
     } else {
       root.dataset.responsiveNarrow = 'true';
+      delete root.dataset.sidebarUserOpen;
       syncSidebar();
       if (app.sheet) openSheet(app.sheet);
     }

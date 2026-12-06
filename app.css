@@ -1095,23 +1095,23 @@ input, textarea { -webkit-appearance: none; appearance: none; font: inherit; col
   .game-view { transition: grid-template-columns .2s var(--ease); }
 
   /* collapsed: an icon rail; labels stay for screen readers and show as tooltips */
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) { --side-w: 76px; }
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .sidebar { padding: 12px 10px; }
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .sidebar .brand-card,
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .nav-card,
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .playing-card { padding: 12px 4px; }
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .brand-row { justify-content: center; }
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .brand-row > div,
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .nav-game,
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .nav-card .caption,
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .playing-card .caption,
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .playing-slot,
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .playing-name > :last-child { display: none; }
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .nav-item { justify-content: center; padding: 0; }
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .nav-item > span:last-child,
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .eject-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .playing-name { justify-content: center; }
-  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar="expanded"])) .eject-btn { padding: 0; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) { --side-w: 76px; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .sidebar { padding: 12px 10px; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .sidebar .brand-card,
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .nav-card,
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .playing-card { padding: 12px 4px; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .brand-row { justify-content: center; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .brand-row > div,
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .nav-game,
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .nav-card .caption,
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .playing-card .caption,
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .playing-slot,
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .playing-name > :last-child { display: none; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .nav-item { justify-content: center; padding: 0; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .nav-item > span:last-child,
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .eject-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .playing-name { justify-content: center; }
+  :root:is([data-sidebar="collapsed"], [data-responsive-narrow="true"]:not([data-sidebar-user-open="true"])) .eject-btn { padding: 0; }
   .nav-card { display: flex; flex-direction: column; gap: calc(20px * var(--u)); flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0; }
   .nav-game { display: none; }
   .nav-game { font-size: calc(20px * var(--t)); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }

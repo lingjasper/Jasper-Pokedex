@@ -23,8 +23,7 @@
     try {
       theme = localStorage.getItem('jasper-pokedex-theme');
       last = JSON.parse(localStorage.getItem('jasper_pokedex_boot'));
-      var savedSidebar = localStorage.getItem('jasper_pokedex_sidebar');
-      if (savedSidebar === 'collapsed' || savedSidebar === 'expanded') root.dataset.sidebar = savedSidebar;
+      if (localStorage.getItem('jasper_pokedex_sidebar') === 'collapsed') root.dataset.sidebar = 'collapsed';
       if (localStorage.getItem('jasper_pokedex_right_sidebar') === 'collapsed') root.dataset.rightSidebar = 'collapsed';
     } catch (e) {}
     if (theme !== 'dark' && theme !== 'light') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
