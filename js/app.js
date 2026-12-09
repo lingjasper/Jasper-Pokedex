@@ -37,6 +37,7 @@ const KEYS = {
   shelf: 'jasper_pokedex_shelf_layout',
   banner: 'jasper_pokedex_banner_dismissed',
   sidebar: 'jasper_pokedex_sidebar',
+  rightSidebar: 'jasper_pokedex_right_sidebar',
   legacyState: 'b2w2_living_dex_saved_state',
   state: gameId => `jasper_pokedex_state_${gameId}`,
   notes: gameId => `jasper_pokedex_notes_${gameId}`
@@ -69,7 +70,7 @@ const dom = {
   token: $('githubTokenInput'), saveRepo: $('saveRepoInput'), newRepo: $('newRepoLink'), syncRepo: $('syncRepo'), syncConnect: $('syncConnect'), syncChange: $('syncChange'), syncNote: $('syncNote'),
   saveFile: $('saveFile'), importSave: $('importSave'),
   bulkBar: $('bulkBar'), bulkText: $('bulkText'), bulkCancel: $('bulkCancel'), bulkSave: $('bulkSave'),
-  toast: $('toast'), themeColor: $('themeColor')
+  toast: $('toast'), toastIcon: $('toastIcon'), toastMessage: $('toastMessage'), themeColor: $('themeColor')
 };
 
 const app = {
@@ -83,9 +84,11 @@ const app = {
   shelfLayout: store.get(KEYS.shelf) === 'list' ? 'list' : 'grid',
   rendered: { box: '', list: '' },   // which dex each container currently shows
   selected: null,
+  restoreRightSidebarAfterEntry: false,
   sheet: null,            // 'entry' | 'steps' | null (below the wide layout)
   loadToken: 0,
   syncState: 'none',
+  pendingSyncToast: '',
   suggestToken: 0
 };
 
@@ -348,7 +351,7 @@ async function openGame(game, view) {
   if (app.draft) discardDraft();
   closeSheet();
   const token = ++app.loadToken;
-  setGameChrome(game);
+  setGameChrome(game, view);
   dom.loadError.hidden = true;
   const stored = readStored(game);
   // Visitors start with an empty collection. The saves committed to this
@@ -390,11 +393,11 @@ async function openGame(game, view) {
   else sync.load(game.id);
 }
 
-function setGameChrome(game) {
+function setGameChrome(game, view = app.view) {
   $$('[data-game-name]').forEach(node => { node.textContent = game.name; });
   $$('[data-game-icon]').forEach(node => { node.innerHTML = labelArt(game); });
   $$('[data-cart]').forEach(node => { node.innerHTML = cartHTML(game); });
-  dom.gameTitle.innerHTML = `<span class="long-name">${esc(game.name)}</span><span class="short-name">${esc(shortName(game))}</span>`;
+  dom.gameTitle.textContent = VIEW_LABELS[view] || game.name;
 }
 
 /* ---------- views ---------- */
@@ -403,6 +406,7 @@ function showView(view, { initial = false } = {}) {
   const changed = view !== app.view || initial;
   app.view = view;
   const game = app.ctx.game;
+  dom.gameTitle.textContent = VIEW_LABELS[view] || game.name;
   document.title = `${game.name} · ${VIEW_LABELS[view]} · Jasper's Pokédex`;
   dom.gameSub.textContent = view === 'regional' ? (game.regionalDex || 'Regional Pokédex') : VIEW_LABELS[view];
   $$('[data-view]').forEach(link => {
@@ -425,6 +429,8 @@ function showView(view, { initial = false } = {}) {
     if (app.selected) closeEntry();
     clearSearch();
     swap(apply);
+    dom.content.scrollTop = 0;
+    dom.side.scrollTop = 0;
     window.scrollTo({ top: 0, behavior: 'auto' });
   } else apply();
 }
@@ -662,8 +668,11 @@ function commitManage() {
   refreshCounts();
   updateManageButton();
   updateBulkBar();
-  if (DEMO) toast(`Saved ${touched.length} ${touched.length === 1 ? 'change' : 'changes'} in this browser`);
-  else sync.save(app.ctx.game.id);
+  if (DEMO) toast(`Saved ${touched.length} ${touched.length === 1 ? 'change' : 'changes'} in this browser`, 'success');
+  else {
+    app.pendingSyncToast = `${touched.length} ${touched.length === 1 ? 'change' : 'changes'} saved to your Pokédex.`;
+    sync.save(app.ctx.game.id);
+  }
   if (!app.selected) renderAssist();
 }
 
@@ -745,8 +754,39 @@ function locate(id) {
   return { entry, box: Math.floor(index / BOX_SIZE) + 1, slot: (index % BOX_SIZE) + 1 };
 }
 
+function syncRightSidebarToggle() {
+  const collapsed = document.documentElement.dataset.rightSidebar === 'collapsed';
+  const label = collapsed ? 'Expand Pokédex sidebar' : 'Collapse Pokédex sidebar';
+  const toggle = $$('[data-right-sidebar-toggle]')[0];
+  toggle?.setAttribute('aria-expanded', String(!collapsed));
+  toggle?.setAttribute('aria-label', label);
+  toggle?.setAttribute('title', label);
+}
+
+function setRightSidebarCollapsed(collapsed, { persist = false } = {}) {
+  const root = document.documentElement;
+  if (collapsed) root.dataset.rightSidebar = 'collapsed';
+  else delete root.dataset.rightSidebar;
+  if (persist) store.set(KEYS.rightSidebar, collapsed ? 'collapsed' : 'expanded');
+  syncRightSidebarToggle();
+}
+
+function revealRightSidebarForEntry() {
+  const root = document.documentElement;
+  if (!wideQuery.matches || root.dataset.rightSidebar !== 'collapsed') return;
+  app.restoreRightSidebarAfterEntry = true;
+  setRightSidebarCollapsed(false);
+}
+
+function restoreRightSidebarAfterEntry() {
+  if (!app.restoreRightSidebarAfterEntry) return;
+  app.restoreRightSidebarAfterEntry = false;
+  setRightSidebarCollapsed(true);
+}
+
 async function openEntry(id) {
   if (!app.ctx?.byId.has(id)) return;
+  revealRightSidebarForEntry();
   if (app.selected) markSelected(app.selected, false);
   app.selected = id;
   markSelected(id, true);
@@ -789,6 +829,7 @@ function closeEntry({ restoreFocus = false } = {}) {
   markSelected(id, false);
   app.selected = null;
   closeSheet();
+  restoreRightSidebarAfterEntry();
   renderAssist();
   if (restoreFocus) $$(`[data-id="${CSS.escape(id)}"]`).find(el => el.offsetParent)?.focus({ preventScroll: true });
 }
@@ -954,11 +995,13 @@ function applyTheme(theme) {
 }
 
 let toastTimer = 0;
-function toast(message) {
+function toast(message, tone = 'neutral') {
   clearTimeout(toastTimer);
   dom.toast.hidden = true;
   requestAnimationFrame(() => {
-    dom.toast.textContent = message;
+    dom.toast.dataset.tone = tone;
+    dom.toastIcon.setAttribute('href', tone === 'warning' ? '#i-sync-warn' : tone === 'error' ? '#i-close' : '#i-check');
+    dom.toastMessage.textContent = message;
     dom.toast.hidden = false;
     toastTimer = setTimeout(() => { dom.toast.hidden = true; }, 2800);
   });
@@ -968,6 +1011,7 @@ const SYNC_ICONS = { none: '#i-sync-token-needed', ok: '#i-check', busy: '#i-syn
 
 function renderSync({ state, label, message, lastSynced }) {
   app.syncState = state;
+  const hadPendingToast = !!app.pendingSyncToast;
   const { owner, name } = sync.repo;
   $$('[data-github]').forEach(link => {
     link.href = `https://github.com/${owner}/${name}`;
@@ -978,6 +1022,12 @@ function renderSync({ state, label, message, lastSynced }) {
     button.setAttribute('aria-label', `Save Data: ${state === 'demo' ? 'saved in this browser' : label}`);
   });
   $$('[data-sync-icon]').forEach(use => use.setAttribute('href', SYNC_ICONS[state] || SYNC_ICONS.none));
+  if (app.pendingSyncToast && (state === 'ok' || state === 'error')) {
+    const successMessage = app.pendingSyncToast;
+    app.pendingSyncToast = '';
+    if (state === 'ok') toast(successMessage, 'success');
+    else toast(message || 'The changes could not be synced.', sync.hasToken() ? 'warning' : 'error');
+  }
   if (state === 'demo') {
     dom.syncStatus.textContent = 'Preview: saved in this browser';
     dom.syncLast.textContent = '';
@@ -1007,7 +1057,7 @@ function renderSync({ state, label, message, lastSynced }) {
     ? `Saving to ${owner}/${name}.`
     : `Saving to ${owner}/${name}, which also holds the site's code. To keep your saves separate, create a pokedex-save repository, give your token access to it, then choose Change Token.`;
   updateManageButton();
-  if (state === 'error' && message) toast(message);
+  if (state === 'error' && message && !hadPendingToast) toast(message, sync.hasToken() ? 'warning' : 'error');
 }
 
 /* ---------- save file export / import ---------- */
@@ -1046,8 +1096,11 @@ async function importSave(file) {
     if (app.draft) leaveManage();
     writeStored(app.ctx.game.id, state);
     adoptState(state);
-    toast(`Imported ${Object.values(state).filter(Boolean).length} registered Pokémon`);
-    if (!DEMO && sync.hasToken()) sync.save(app.ctx.game.id);
+    if (DEMO || !sync.hasToken()) toast(`Imported ${Object.values(state).filter(Boolean).length} registered Pokémon`, 'success');
+    if (!DEMO && sync.hasToken()) {
+      app.pendingSyncToast = 'Imported changes saved to your Pokédex.';
+      sync.save(app.ctx.game.id);
+    }
   } catch (error) {
     toast(`Could not import: ${error.message}`);
   } finally {
@@ -1084,7 +1137,9 @@ function bind() {
   // Sidebar: the round button collapses it to an icon rail; the brand name goes back to the shelf
   const sidebarToggle = $$('[data-sidebar-toggle]')[0];
   const syncSidebar = () => {
-    const collapsed = document.documentElement.dataset.sidebar === 'collapsed';
+    const root = document.documentElement;
+    const collapsed = root.dataset.sidebar === 'collapsed'
+      || (root.dataset.responsiveNarrow === 'true' && root.dataset.sidebarUserOpen !== 'true');
     const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
     sidebarToggle?.setAttribute('aria-expanded', String(!collapsed));
     sidebarToggle?.setAttribute('aria-label', label);
@@ -1093,9 +1148,26 @@ function bind() {
   syncSidebar();
   sidebarToggle?.addEventListener('click', () => {
     const root = document.documentElement;
-    if (root.dataset.sidebar === 'collapsed') delete root.dataset.sidebar; else root.dataset.sidebar = 'collapsed';
-    store.set(KEYS.sidebar, root.dataset.sidebar || 'expanded');
+    const collapsed = root.dataset.sidebar === 'collapsed'
+      || (root.dataset.responsiveNarrow === 'true' && root.dataset.sidebarUserOpen !== 'true');
+    const nextCollapsed = !collapsed;
+    if (root.dataset.responsiveNarrow === 'true') {
+      root.dataset.sidebar = nextCollapsed ? 'collapsed' : 'expanded';
+      if (nextCollapsed) delete root.dataset.sidebarUserOpen;
+      else root.dataset.sidebarUserOpen = 'true';
+    }
+    else if (nextCollapsed) root.dataset.sidebar = 'collapsed';
+    else delete root.dataset.sidebar;
+    store.set(KEYS.sidebar, nextCollapsed ? 'collapsed' : 'expanded');
     syncSidebar();
+  });
+
+  const rightSidebarToggle = $$('[data-right-sidebar-toggle]')[0];
+  syncRightSidebarToggle();
+  rightSidebarToggle?.addEventListener('click', () => {
+    const root = document.documentElement;
+    app.restoreRightSidebarAfterEntry = false;
+    setRightSidebarCollapsed(root.dataset.rightSidebar !== 'collapsed', { persist: true });
   });
 
   // Eject: back to the shelf
@@ -1178,6 +1250,8 @@ function bind() {
   dom.syncForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (!app.ctx || sync.hasToken()) { if (!app.ctx) toast('Insert a game first, then activate your token.'); return; }
+    if (!dom.token.value.trim()) { toast('Enter a GitHub token first.', 'error'); return; }
+    app.pendingSyncToast = 'Pokédex synced successfully.';
     await sync.connect(dom.token.value, app.ctx.game.id, dom.saveRepo.value);
   });
   dom.syncChange.addEventListener('click', () => {
@@ -1200,8 +1274,19 @@ function bind() {
   dom.scrim.addEventListener('click', () => { if (app.selected) closeEntry({ restoreFocus: true }); else closeSheet(); });
   bindSheetDrag();
   wideQuery.addEventListener('change', event => {
-    if (event.matches) { dom.scrim.classList.remove('is-on'); dom.side.classList.remove('is-open'); dom.main.inert = false; }
-    else if (app.sheet) openSheet(app.sheet);
+    const root = document.documentElement;
+    if (event.matches) {
+      delete root.dataset.responsiveNarrow;
+      delete root.dataset.sidebarUserOpen;
+      syncSidebar();
+      if (app.selected) revealRightSidebarForEntry();
+      dom.scrim.classList.remove('is-on'); dom.side.classList.remove('is-open'); dom.main.inert = false;
+    } else {
+      root.dataset.responsiveNarrow = 'true';
+      delete root.dataset.sidebarUserOpen;
+      syncSidebar();
+      if (app.sheet) openSheet(app.sheet);
+    }
   });
 
   // Dismissal
@@ -1258,3 +1343,4 @@ async function boot() {
 }
 
 boot();
+

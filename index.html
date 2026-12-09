@@ -24,8 +24,10 @@
       theme = localStorage.getItem('jasper-pokedex-theme');
       last = JSON.parse(localStorage.getItem('jasper_pokedex_boot'));
       if (localStorage.getItem('jasper_pokedex_sidebar') === 'collapsed') root.dataset.sidebar = 'collapsed';
+      if (localStorage.getItem('jasper_pokedex_right_sidebar') === 'collapsed') root.dataset.rightSidebar = 'collapsed';
     } catch (e) {}
     if (theme !== 'dark' && theme !== 'light') theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (window.matchMedia && !matchMedia('(min-width: 1280px)').matches) root.dataset.responsiveNarrow = 'true';
     root.dataset.theme = theme;
     var hash = location.hash.slice(1);
     root.dataset.route = hash ? 'game' : 'shelf';
@@ -91,7 +93,7 @@
     <header class="shelf-top">
       <div class="glass brand-card">
         <p class="brand-name">Jasper’s Pokedex</p>
-        <p class="brand-release">Release v26.11.29a</p>
+        <p class="brand-release">Release v1.2.1b</p>
       </div>
       <div class="top-actions"><button type="button" class="pill" data-theme-toggle><svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon-o"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun-o"/></svg><span class="pill-label" data-theme-label>Dark Mode</span></button><button type="button" class="pill save-pill" data-save-toggle aria-haspopup="true" aria-expanded="false" aria-controls="saveMenu"><svg class="icon sync-icon" aria-hidden="true"><use data-sync-icon href="#i-sync-token-needed"/></svg><span class="pill-label" data-sync-label>Save Data</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
     </header>
@@ -122,10 +124,20 @@
         <div class="brand-row">
           <div>
             <a class="brand-name" href="#" data-eject title="Back to all games">Jasper’s Pokedex</a>
-            <p class="brand-release">Release v26.11.29a</p>
+            <p class="brand-release">Release v1.2.1b</p>
           </div>
           <button type="button" class="round-btn sidebar-toggle" data-sidebar-toggle aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
         </div>
+      </div>
+      <div class="glass playing-card">
+        <div class="playing-head">
+          <div class="playing-copy">
+            <p class="caption">Currently playing…</p>
+            <p class="playing-name"><span data-game-name>&nbsp;</span></p>
+          </div>
+          <span class="playing-art" data-game-icon aria-hidden="true"></span>
+        </div>
+        <a class="eject-btn" href="#" data-eject title="Push Card to Eject"><span class="eject-label">Push Card to Eject</span> <svg class="icon" aria-hidden="true"><use href="#i-eject"/></svg></a>
       </div>
       <nav class="glass nav-card" aria-label="Views">
         <h2 class="nav-game" data-game-name>&nbsp;</h2>
@@ -140,12 +152,6 @@
           <a class="nav-item" href="#" data-view="notes" title="Notes"><span class="nav-icon" aria-hidden="true"><svg><use href="#i-note"/></svg></span><span>Notes</span></a>
         </div>
       </nav>
-      <div class="glass playing-card">
-        <p class="caption">Currently playing…</p>
-        <p class="playing-name"><span data-game-icon></span><span data-game-name>&nbsp;</span></p>
-        <div class="playing-slot" data-cart></div>
-        <a class="eject-btn" href="#" data-eject title="Push Card to Eject"><span class="eject-label">Push Card to Eject</span> <svg class="icon" aria-hidden="true"><use href="#i-eject"/></svg></a>
-      </div>
     </aside>
 
     <div class="workspace" id="main">
@@ -156,7 +162,7 @@
           <p class="game-sub" id="gameSub">&nbsp;</p>
         </div>
         <p class="banner" data-banner hidden><svg class="icon" aria-hidden="true"><use href="#i-sync-warn"/></svg><span data-banner-text></span><button type="button" class="banner-close" data-banner-close aria-label="Dismiss announcement"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></p>
-        <div class="top-actions"><button type="button" class="pill" data-theme-toggle><svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon-o"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun-o"/></svg><span class="pill-label" data-theme-label>Dark Mode</span></button><a class="pill" data-github target="_blank" rel="noopener" hidden><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span class="pill-label">GitHub</span></a><button type="button" class="pill save-pill" data-save-toggle aria-haspopup="true" aria-expanded="false" aria-controls="saveMenu"><svg class="icon sync-icon" aria-hidden="true"><use data-sync-icon href="#i-sync-token-needed"/></svg><span class="pill-label" data-sync-label>Save Data</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+        <div class="top-actions"><button type="button" class="pill" data-theme-toggle><svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon-o"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun-o"/></svg><span class="pill-label" data-theme-label>Dark Mode</span></button><a class="pill" data-github target="_blank" rel="noopener" hidden><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span class="pill-label">GitHub</span></a><button type="button" class="pill right-sidebar-toggle" data-right-sidebar-toggle aria-controls="side" aria-expanded="true" aria-label="Collapse Pokédex sidebar" title="Collapse Pokédex sidebar"><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button><button type="button" class="pill save-pill" data-save-toggle aria-haspopup="true" aria-expanded="false" aria-controls="saveMenu"><svg class="icon sync-icon" aria-hidden="true"><use data-sync-icon href="#i-sync-token-needed"/></svg><span class="pill-label" data-sync-label>Save Data</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
       </header>
 
       <nav class="tabs" aria-label="Views">
@@ -179,13 +185,13 @@
               <div class="popover search-results" id="searchResults" role="listbox" aria-label="Search results" hidden></div>
             </div>
             <div class="glass-bar segmented" role="group" aria-label="Layout">
-              <button id="boxViewBtn" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-box-f"/></svg><span>Box</span></button>
+              <button id="boxViewBtn" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg><span>Grid</span></button>
               <button id="listViewBtn" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-list-o"/></svg><span>List</span></button>
             </div>
             <div class="glass-bar">
               <button class="manage-btn" id="manageBtn" type="button" aria-pressed="false" aria-disabled="true">
                 <span class="manage-art" aria-hidden="true"><svg class="icon"><use href="#i-tray"/></svg><img src="Icons/pokeball.svg" alt="" data-fallback></span>
-                <span class="manage-label">Manage PC Box</span>
+                <span class="manage-label">Manage PC</span>
               </button>
             </div>
           </div>
@@ -250,8 +256,9 @@
   </div>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><svg class="toast-icon" aria-hidden="true"><use id="toastIcon" href="#i-check"/></svg><span id="toastMessage"></span></div>
 
 <noscript><p class="notice">Jasper's Pokédex needs JavaScript to load the collection.</p></noscript>
 </body>
 </html>
+
