@@ -93,6 +93,7 @@ const app = {
 };
 
 const wideQuery = window.matchMedia('(min-width: 1280px)');
+const panelQuery = window.matchMedia('(min-width: 2000px)');
 const phoneQuery = window.matchMedia('(max-width: 699.98px)');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const idle = work => (window.requestIdleCallback ? window.requestIdleCallback(work, { timeout: 2000 }) : setTimeout(work, 600));
@@ -765,8 +766,7 @@ function syncRightSidebarToggle() {
 
 function setRightSidebarCollapsed(collapsed, { persist = false } = {}) {
   const root = document.documentElement;
-  if (collapsed) root.dataset.rightSidebar = 'collapsed';
-  else delete root.dataset.rightSidebar;
+  root.dataset.rightSidebar = collapsed ? 'collapsed' : 'expanded';
   if (persist) store.set(KEYS.rightSidebar, collapsed ? 'collapsed' : 'expanded');
   syncRightSidebarToggle();
 }
@@ -1278,19 +1278,24 @@ function bind() {
   dom.scrim.addEventListener('click', () => { if (app.selected) closeEntry({ restoreFocus: true }); else closeSheet(); });
   bindSheetDrag();
   wideQuery.addEventListener('change', event => {
+    if (event.matches) {
+      if (app.selected) revealRightSidebarForEntry();
+      dom.scrim.classList.remove('is-on'); dom.side.classList.remove('is-open'); dom.main.inert = false;
+    } else if (app.sheet) openSheet(app.sheet);
+  });
+  panelQuery.addEventListener('change', event => {
     const root = document.documentElement;
     if (event.matches) {
       delete root.dataset.responsiveNarrow;
-      delete root.dataset.sidebarUserOpen;
-      syncSidebar();
-      if (app.selected) revealRightSidebarForEntry();
-      dom.scrim.classList.remove('is-on'); dom.side.classList.remove('is-open'); dom.main.inert = false;
+      const savedRightSidebar = store.get(KEYS.rightSidebar);
+      if (savedRightSidebar === 'collapsed' || savedRightSidebar === 'expanded') root.dataset.rightSidebar = savedRightSidebar;
+      else delete root.dataset.rightSidebar;
     } else {
       root.dataset.responsiveNarrow = 'true';
-      delete root.dataset.sidebarUserOpen;
-      syncSidebar();
-      if (app.sheet) openSheet(app.sheet);
+      root.dataset.rightSidebar = 'collapsed';
     }
+    syncSidebar();
+    syncRightSidebarToggle();
   });
 
   // Dismissal
