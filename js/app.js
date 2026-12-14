@@ -63,7 +63,7 @@ const dom = {
   collection: $('collection'), summary: $('summary'), content: $('content'),
   boxes: $('boxContainer'), list: $('listContainer'), loadError: $('loadError'),
   progressView: $('progressView'), notesView: $('notesView'), notesInput: $('notesInput'), notesStatus: $('notesStatus'),
-  side: $('side'), progressCard: $('progressCard'), assist: $('assist'), scrim: $('scrim'),
+  side: $('side'), sideTitle: $('sideTitle'), progressCard: $('progressCard'), assist: $('assist'), scrim: $('scrim'),
   search: $('searchInput'), searchClear: $('searchClear'), results: $('searchResults'),
   boxBtn: $('boxViewBtn'), listBtn: $('listViewBtn'), manageBtn: $('manageBtn'),
   saveMenu: $('saveMenu'), syncStatus: $('syncStatus'), syncLast: $('syncLast'), syncForm: $('syncForm'),
@@ -397,7 +397,7 @@ function setGameChrome(game, view = app.view) {
   $$('[data-game-name]').forEach(node => { node.textContent = game.name; });
   $$('[data-game-icon]').forEach(node => { node.innerHTML = labelArt(game); });
   $$('[data-cart]').forEach(node => { node.innerHTML = cartHTML(game); });
-  dom.gameTitle.textContent = VIEW_LABELS[view] || game.name;
+  dom.gameTitle.textContent = game.name;
 }
 
 /* ---------- views ---------- */
@@ -406,7 +406,7 @@ function showView(view, { initial = false } = {}) {
   const changed = view !== app.view || initial;
   app.view = view;
   const game = app.ctx.game;
-  dom.gameTitle.textContent = VIEW_LABELS[view] || game.name;
+  dom.gameTitle.textContent = game.name;
   document.title = `${game.name} · ${VIEW_LABELS[view]} · Jasper's Pokédex`;
   dom.gameSub.textContent = view === 'regional' ? (game.regionalDex || 'Regional Pokédex') : VIEW_LABELS[view];
   $$('[data-view]').forEach(link => {
@@ -509,15 +509,14 @@ function refreshCounts() {
   const dex = activeDex();
   const stats = progressBy(dexEntries(dex), isCaught);
   const title = dex === 'national' ? 'National Pokédex' : (app.ctx.game.regionalDex || 'Regional Pokédex');
+  dom.sideTitle.textContent = title;
   const meter = `<div class="meter" aria-hidden="true"><i style="--p:${stats.total ? stats.done / stats.total : 0}"></i></div>`;
   const rest = stats.remaining ? `${stats.percent}%<span class="rest-word"> registered</span>, ${stats.remaining} to go` : 'Complete';
-  dom.progressCard.innerHTML = `<h2 class="progress-title">${esc(title)}</h2>`
-    + `<p class="progress-count">${stats.done} of ${stats.total}</p>${meter}<p class="progress-desc">${rest}</p>`;
+  dom.progressCard.innerHTML = `<p class="progress-count">${stats.done} of ${stats.total}</p>${meter}<p class="progress-desc">${rest}</p>`;
   const isDex = app.view === 'regional' || app.view === 'national';
   dom.summary.hidden = !isDex;
-  dom.summary.innerHTML = `<p class="summary-title">${esc(title)}</p>`
-    + `<p class="summary-count">${stats.done} of ${stats.total}</p><p class="summary-rest">${rest}</p>`
-    + `<button type="button" class="summary-btn" data-steps>Next steps <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>${meter}`;
+  dom.summary.innerHTML = `<button type="button" class="summary-trigger" data-expand-sidebar aria-label="Open Pokédex progress details: ${stats.done} of ${stats.total} registered">`
+    + `<span class="summary-count">${stats.done} of ${stats.total}</span>${meter}<span class="summary-rest">${rest}</span></button>`;
 
   for (const view of [dom.boxes, dom.list]) {
     const boxes = dexBoxes(view === dom.boxes ? app.rendered.box || dex : app.rendered.list || dex);
@@ -757,10 +756,11 @@ function locate(id) {
 function syncRightSidebarToggle() {
   const collapsed = document.documentElement.dataset.rightSidebar === 'collapsed';
   const label = collapsed ? 'Expand Pokédex sidebar' : 'Collapse Pokédex sidebar';
-  const toggle = $$('[data-right-sidebar-toggle]')[0];
-  toggle?.setAttribute('aria-expanded', String(!collapsed));
-  toggle?.setAttribute('aria-label', label);
-  toggle?.setAttribute('title', label);
+  $$('[data-right-sidebar-toggle]').forEach(toggle => {
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('title', label);
+  });
 }
 
 function setRightSidebarCollapsed(collapsed, { persist = false } = {}) {
@@ -1162,13 +1162,12 @@ function bind() {
     syncSidebar();
   });
 
-  const rightSidebarToggle = $$('[data-right-sidebar-toggle]')[0];
   syncRightSidebarToggle();
-  rightSidebarToggle?.addEventListener('click', () => {
+  $$('[data-right-sidebar-toggle]').forEach(rightSidebarToggle => rightSidebarToggle.addEventListener('click', () => {
     const root = document.documentElement;
     app.restoreRightSidebarAfterEntry = false;
     setRightSidebarCollapsed(root.dataset.rightSidebar !== 'collapsed', { persist: true });
-  });
+  }));
 
   // Eject: back to the shelf
   $$('[data-eject]').forEach(link => link.addEventListener('click', event => {
@@ -1184,9 +1183,14 @@ function bind() {
     if (entry) activateEntry(entry.dataset.id);
   });
   dom.summary.addEventListener('click', event => {
-    if (!event.target.closest('[data-steps]')) return;
-    renderAssist();
-    openSheet('steps');
+    if (!event.target.closest('[data-expand-sidebar]')) return;
+    if (wideQuery.matches) {
+      renderAssist();
+      setRightSidebarCollapsed(false, { persist: true });
+    } else {
+      renderAssist();
+      openSheet('steps');
+    }
   });
   dom.progressView.addEventListener('click', event => {
     const bar = event.target.closest('[data-goto-box]');
